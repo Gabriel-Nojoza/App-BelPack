@@ -1,0 +1,20 @@
+.lista {
+  display: grid;
+  gap: 10px;
+}
+
+.bloco {
+  border-radius: 12px;
+  background: linear-gradient(90deg, #e9edf3 0%, #f5f7fa 40%, #e9edf3 80%);
+  background-size: 200% 100%;
+  animation: brilho 1.3s linear infinite;
+}
+
+@keyframes brilho {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

@@ -1,0 +1,261 @@
+/* ===== CELULAR (padrão) ===== */
+
+/* A tela tem exatamente a altura do celular: nada de rolar.
+   Fundo: a capa do celular, com um escurecido leve embaixo (atrás do formulário)
+   para as letras brancas aparecerem bem. Nada de faixa branca: o formulário é transparente. */
+.tela {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(to bottom, transparent calc(100% - 330px), rgba(3, 14, 34, 0.55) calc(100% - 200px)),
+    var(--login-celular);
+  /* Tela baixa: a capa sobe para o logo (fim do círculo ≈ 131% da largura) não ficar atrás do formulário */
+  background-position:
+    0 0,
+    center min(0px, calc(100dvh - 340px - 131vw));
+  background-color: #061a3a;
+}
+
+/* Espaço vazio em cima: ocupa o que sobrar da tela. */
+.marca {
+  flex: 1;
+}
+
+/* O formulário fica embaixo, só com a altura que precisa. */
+.lado {
+  padding: 0 24px 24px;
+}
+
+/* No celular o formulário não tem caixa: sem fundo, sem borda, sem sombra. */
+.cartao {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  color: #0d1b3e;
+  display: flex;
+  flex-direction: column;
+}
+
+/* No celular escondemos o título e os rótulos: ficam só as linhas. */
+.app,
+.cartao h1,
+.dica,
+.cartao label {
+  display: none;
+}
+
+.app {
+  color: var(--azul);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cartao h1 {
+  font-size: 1.5rem;
+}
+
+.dica {
+  margin: 4px 0 18px;
+  color: #3d4b66;
+  font-size: 0.95rem;
+}
+
+/* Campo "linha" transparente: só a borda de baixo, letra branca em cima da capa. */
+.cartao input {
+  width: 100%;
+  height: 52px;
+  margin-bottom: 18px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: #ffffff;
+  caret-color: #a3e635;
+  font-size: 1rem;
+}
+
+.cartao input::placeholder {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Ao tocar no campo, a linha fica verde (cor da capa). */
+.cartao input:focus {
+  outline: none;
+  border-bottom-color: #a3e635;
+}
+
+/* E-mail e senha preenchidos sozinhos pelo celular: o navegador pinta o campo de
+   branco/azul-claro. Isto mantém transparente e com letra branca. */
+.cartao input:-webkit-autofill,
+.cartao input:-webkit-autofill:hover,
+.cartao input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff;
+  caret-color: #a3e635;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.campoSenha {
+  position: relative;
+}
+
+.campoSenha input {
+  padding-right: 96px;
+}
+
+/* Esconde o "olhinho" do próprio navegador (Edge): já temos o botão Mostrar */
+.campoSenha input::-ms-reveal,
+.campoSenha input::-ms-clear {
+  display: none;
+}
+
+.mostrar {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #a3e635;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.erro {
+  margin: -4px 0 14px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.85);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Botão Entrar: verde da capa, letra azul-marinho */
+.entrar {
+  height: 50px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #a3e635, #4ade80);
+  color: #061a3a;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.entrar:hover {
+  filter: brightness(1.05);
+}
+
+.entrar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ajuda {
+  margin-top: 16px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.85rem;
+}
+
+/* ===== NOTEBOOK / COMPUTADOR (tela com 900px ou mais) ===== */
+
+@media (min-width: 900px) {
+  /* A capa cobre a tela toda; o cartão fica à direita, centralizado na altura. */
+  .tela {
+    height: 100dvh;
+    flex-direction: row;
+    justify-content: var(--login-lado);
+    align-items: center;
+    padding: 32px clamp(32px, 7vw, 120px);
+    background: var(--login-capa);
+    background-color: #061a3a;
+  }
+
+  .marca {
+    display: none;
+  }
+
+  .lado {
+    flex: none;
+    width: 360px;
+    padding: 0;
+  }
+
+  /* No computador o formulário é um cartão de vidro TRANSPARENTE (escuro, sem branco),
+     à direita da capa, com letras brancas. */
+  .cartao {
+    padding: 36px 32px;
+    background:
+      linear-gradient(90deg, #a3e635, #22d3ee) top / 100% 4px no-repeat,
+      rgba(4, 18, 44, 0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 20px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    color: #ffffff;
+  }
+
+  /* Título e rótulos aparecem de novo. */
+  .app,
+  .cartao h1,
+  .dica {
+    display: block;
+  }
+
+  .app {
+    color: #a3e635;
+  }
+
+  .cartao h1 {
+    color: #ffffff;
+  }
+
+  .dica {
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  .cartao label {
+    display: block;
+    margin-bottom: 6px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  /* Campos em caixinhas transparentes */
+  .cartao input {
+    height: 46px;
+    margin-bottom: 14px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .cartao input:focus {
+    outline: none;
+    border-color: #a3e635;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .mostrar {
+    top: 5px;
+    right: 6px;
+    padding: 0 12px;
+  }
+
+  .entrar {
+    margin-top: 0;
+  }
+}

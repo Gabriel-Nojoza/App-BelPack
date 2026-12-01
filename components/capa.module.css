@@ -1,0 +1,357 @@
+/* ===== Capa (tela inicial depois do login) ===== */
+.capa {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 18px;
+}
+
+.ola h1 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ola p {
+  color: var(--texto-fraco);
+  font-size: 0.9rem;
+}
+
+/* "BI atualizado hoje às 14:07" (verde) ou de outro dia (âmbar) */
+.atualizado,
+.atualizadoVelho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--verde-claro);
+  color: var(--verde);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.atualizado i,
+.atualizadoVelho i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.atualizadoVelho {
+  background: var(--laranja-claro);
+  color: var(--laranja);
+}
+
+/* Cartão da meta (azul da marca) */
+.meta {
+  padding: 16px;
+  border-radius: var(--raio);
+  background: linear-gradient(160deg, var(--azul) 0%, var(--azul-escuro) 100%);
+  box-shadow: var(--sombra);
+  color: #ffffff;
+}
+
+.metaTopo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.metaTopo span {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.85rem;
+}
+
+.metaTopo strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.trilho {
+  position: relative;
+  height: 8px;
+  margin: 10px 0 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.trilho i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+
+/* Marca do "ritmo de hoje" */
+.trilho b {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #ffffff;
+}
+
+.metaLinha {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.metaLinha span:last-child {
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+}
+
+.metaRodape {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.8rem;
+}
+
+.semDados {
+  padding: 14px;
+  border-radius: var(--raio);
+  background: var(--laranja-claro);
+  color: var(--laranja);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Atalhos para as telas */
+.atalhos {
+  display: grid;
+  gap: 10px;
+}
+
+.atalho {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.atalho:hover {
+  border-color: var(--azul);
+  box-shadow: var(--sombra);
+}
+
+.atalhoIcone,
+.atalhoIconeAlerta {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--azul-claro);
+  color: var(--azul);
+}
+
+.atalhoIconeAlerta {
+  background: var(--perigo-claro);
+  color: var(--perigo);
+}
+
+.atalhoTexto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.atalhoTexto strong {
+  font-weight: 600;
+}
+
+.atalhoTexto small {
+  color: var(--texto-fraco);
+  font-size: 0.82rem;
+}
+
+.atalhoSeta {
+  flex-shrink: 0;
+  color: var(--texto-fraco);
+}
+
+/* Os 6 cartões da capa do vendedor (2 colunas no celular) */
+.cartoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.cartao:hover {
+  border-color: var(--azul);
+  box-shadow: var(--sombra);
+}
+
+.cartaoIcone {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+}
+
+.cartao strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cartao small {
+  color: var(--texto-fraco);
+  font-size: 0.8rem;
+}
+
+/* Avisos do dia */
+.avisos {
+  padding: 14px;
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--perigo);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+}
+
+.avisosTopo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.avisosIcone {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--perigo-claro);
+  color: var(--perigo);
+}
+
+.avisos ul {
+  list-style: none;
+}
+
+.avisos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--borda);
+  font-size: 0.9rem;
+}
+
+.avisos li:first-child {
+  border-top: none;
+}
+
+.avisos li small {
+  flex-shrink: 0;
+  color: var(--texto-fraco);
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.semAvisos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--raio);
+  background: var(--verde-claro);
+  color: var(--verde);
+  font-weight: 600;
+}
+
+/* ===== Computador ===== */
+@media (min-width: 900px) {
+  .capa {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    align-items: start;
+    gap: 18px 24px;
+    padding-top: 28px;
+  }
+
+  .ola,
+  .atualizado,
+  .atualizadoVelho {
+    grid-column: 1 / -1;
+  }
+
+  .atualizado,
+  .atualizadoVelho {
+    justify-self: start;
+  }
+
+  .ola h1 {
+    font-size: 1.7rem;
+  }
+
+  /* Atalhos na coluna da direita; meta e avisos um embaixo do outro na esquerda */
+  .atalhos,
+  .cartoes {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+  }
+
+  .meta,
+  .semDados {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .avisos,
+  .semAvisos {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .meta {
+    padding: 22px;
+  }
+
+  .metaTopo strong {
+    font-size: 2rem;
+  }
+}

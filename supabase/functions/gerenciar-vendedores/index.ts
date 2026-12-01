@@ -1,0 +1,468 @@
+// =====================================================================
+// Solução Inteligente (demonstração): robô "gerenciar-vendedores" (Edge Function do Supabase)
+//
+// Usado pela tela "Vendedores" da aprovadora. Criar login precisa da chave
+// mestra do Supabase, que NUNCA pode ficar no app; por isso fica aqui.
+// Antes de qualquer coisa, confere se quem chamou é uma APROVADORA ativa.
+//
+// Ações (POST com JSON { acao, ... }):
+//   listar                          -> vendedores e supervisores com e-mail e último acesso
+//   buscar_rca  { codusur }         -> nome do vendedor e nº de clientes no Power BI
+//   criar       { codusur, email, senha } -> cria o login + perfil e copia os clientes
+//   listar_equipes                  -> equipes do Winthor (Power BI) com nº de vendedores
+//   criar_supervisor { codsupervisor, nome, email, senha } -> login + perfil de supervisor
+//   ativar      { id, ativo }       -> desativa / reativa o acesso (vendedor ou supervisor)
+//   nova_senha  { id, senha }       -> troca a senha (vendedor ou supervisor)
+//
+// Sem bibliotecas (só fetch), para colar no editor do Supabase.
+// Usa os mesmos segredos do robô sincronizar-clientes (PBI_*).
+// =====================================================================
+
+const DATASET = "635da640-7bb8-4cb0-9924-d21cea92d2d2"; // PORTIFOLIO_COMERCIAL (dados fictícios); troque com o segredo PBI_DATASET_ID
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+class ErroDoUsuario extends Error {} // erro que pode ser mostrado na tela como está
+
+// ---------------------------------------------------------------- chaves
+function prepararEnv(original) {
+  const env = { ...original };
+  // Projetos com as chaves novas do Supabase: a secreta vem em SUPABASE_SECRET_KEYS.
+  if (!env.SUPABASE_SERVICE_ROLE_KEY && env.SUPABASE_SECRET_KEYS) {
+    try {
+      const chaves = JSON.parse(env.SUPABASE_SECRET_KEYS);
+      env.SUPABASE_SERVICE_ROLE_KEY = chaves.default ?? Object.values(chaves)[0];
+    } catch {
+      // cai no erro de segredo faltando
+    }
+  }
+  if (!env.SUPABASE_ANON_KEY && env.SUPABASE_PUBLISHABLE_KEYS) {
+    try {
+      const chaves = JSON.parse(env.SUPABASE_PUBLISHABLE_KEYS);
+      env.SUPABASE_ANON_KEY = chaves.default ?? Object.values(chaves)[0];
+    } catch {
+      // opcional
+    }
+  }
+  return env;
+}
+
+// ---------------------------------------------------------------- Supabase
+async function chamar(env, http, caminho, opcoes = {}) {
+  const r = await http(`${env.SUPABASE_URL}${caminho}`, {
+    ...opcoes,
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+      ...(opcoes.headers ?? {}),
+    },
+  });
+  const texto = await r.text();
+  let json = null;
+  try {
+    json = texto ? JSON.parse(texto) : null;
+  } catch {
+    json = texto;
+  }
+  return { ok: r.ok, status: r.status, json, headers: r.headers };
+}
+
+async function banco(env, http, caminho, opcoes = {}) {
+  const r = await chamar(env, http, `/rest/v1/${caminho}`, opcoes);
+  if (!r.ok) throw new Error(`Banco respondeu ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
+  return r.json;
+}
+
+// Quem está chamando? (o token do login vem no cabeçalho Authorization)
+async function quemChamou(env, http, authorization) {
+  const token = (authorization ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) throw new ErroDoUsuario("Faça login de novo.");
+  const r = await http(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_ANON_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) throw new ErroDoUsuario("Sua sessão expirou. Saia e entre de novo.");
+  const usuario = await r.json();
+  const [perfil] = await banco(env, http, `fca_perfis?select=id,papel,ativo&id=eq.${usuario.id}`);
+  if (!perfil || !perfil.ativo || perfil.papel !== "aprovador") {
+    throw new ErroDoUsuario("Só a aprovação pode gerenciar os vendedores.");
+  }
+  return usuario.id;
+}
+
+// ---------------------------------------------------------------- Power BI
+async function powerBi(env, http, consulta) {
+  const t = await http(`https://login.microsoftonline.com/${env.PBI_TENANT_ID}/oauth2/v2.0/token`, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: env.PBI_CLIENT_ID,
+      client_secret: env.PBI_CLIENT_SECRET,
+      scope: "https://analysis.windows.net/powerbi/api/.default",
+    }),
+  });
+  const tj = await t.json();
+  if (!t.ok) throw new Error(`Microsoft recusou a chave do Power BI: ${tj.error_description ?? tj.error}`);
+  const r = await http(`https://api.powerbi.com/v1.0/myorg/datasets/${env.PBI_DATASET_ID || DATASET}/executeQueries`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${tj.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
+  });
+  const texto = await r.text();
+  if (!r.ok) throw new Error(`Power BI respondeu ${r.status}: ${texto.slice(0, 200)}`);
+  const linhas = JSON.parse(texto).results[0].tables[0].rows ?? [];
+  return linhas.map((l) =>
+    Object.fromEntries(Object.entries(l).map(([k, v]) => [k.replace(/^.*\[(.*)\]$/, "$1"), v])),
+  );
+}
+
+// Cada Winthor tem pequenas diferenças de nome de coluna. Descobre sozinho:
+//   vendedor ativo: PCUSUARI[STATUS] = "ATIVO"  ou  sem DTTERMINO e BLOQUEIO <> "S"
+//   equipe ativa:   Supervisor[POSICAO] = "A"   ou  todas
+async function descobrirColunas(env, http) {
+  const linhas = await powerBi(
+    env,
+    http,
+    `EVALUATE SELECTCOLUMNS(FILTER(INFO.VIEW.COLUMNS(), [Table] IN {"PCUSUARI", "Supervisor"}), "t", [Table], "c", [Name])`,
+  );
+  const tem = (tabela, coluna) => linhas.some((l) => l.t === tabela && String(l.c).toUpperCase() === coluna.toUpperCase());
+  return {
+    statusVendedor: tem("PCUSUARI", "STATUS")
+      ? "PCUSUARI[STATUS]"
+      : 'IF(ISBLANK(PCUSUARI[DTTERMINO]) && PCUSUARI[BLOQUEIO] <> "S", "ATIVO", "INATIVO")',
+    filtroEquipe: tem("Supervisor", "POSICAO") ? 'Supervisor[POSICAO] = "A"' : "TRUE()",
+  };
+}
+
+// "CARLOS BASTOS GARCIA" -> "Carlos Bastos Garcia"
+// "EQUIPE CAP VAREJO/REDES" -> "Equipe Cap Varejo/Redes" (igual ao robô de cópia)
+function nomeBonito(nome) {
+  return String(nome ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/(^|[\s/])(\p{L})(\p{L}*)/gu, (tudo, antes, primeira, resto) =>
+      ["de", "da", "do", "das", "dos", "e"].includes(primeira + resto) && antes === " "
+        ? tudo
+        : antes + primeira.toUpperCase() + resto,
+    );
+}
+
+async function dadosDoRca(env, http, codusur) {
+  const col = await descobrirColunas(env, http);
+  const [linha] = await powerBi(
+    env,
+    http,
+    `EVALUATE ROW(
+      "nome", LOOKUPVALUE(PCUSUARI[NOME], PCUSUARI[CODUSUR], ${codusur}),
+      "status", MAXX(FILTER(PCUSUARI, PCUSUARI[CODUSUR] = ${codusur}), ${col.statusVendedor}),
+      "clientes", COUNTROWS(FILTER(PCCLIENTE, PCCLIENTE[CODUSUR1] = ${codusur})),
+      "ativos", COUNTROWS(FILTER(PCCLIENTE, PCCLIENTE[CODUSUR1] = ${codusur} && PCCLIENTE[Status] = "Ativo")))`,
+  );
+  if (!linha?.nome) throw new ErroDoUsuario(`O RCA ${codusur} não existe no Winthor (Power BI).`);
+  return {
+    codusur,
+    nome: nomeBonito(linha.nome),
+    status: String(linha.status ?? "").toUpperCase(),
+    clientes: linha.clientes ?? 0,
+    ativos: linha.ativos ?? 0,
+  };
+}
+
+// ---------------------------------------------------------------- validações
+function validarRca(valor) {
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n <= 0 || n > 99999) throw new ErroDoUsuario("Digite um código RCA válido.");
+  return n;
+}
+function validarEmail(valor) {
+  const email = String(valor ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroDoUsuario("E-mail inválido.");
+  return email;
+}
+function validarSenha(valor) {
+  const senha = String(valor ?? "");
+  if (senha.length < 8) throw new ErroDoUsuario("A senha precisa ter pelo menos 8 caracteres.");
+  return senha;
+}
+function validarId(valor) {
+  const id = String(valor ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ErroDoUsuario("Acesso inválido.");
+  return id;
+}
+function validarEquipe(valor) {
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n <= 0 || n >= 9999) throw new ErroDoUsuario("Escolha a equipe.");
+  return n;
+}
+function validarNome(valor) {
+  const nome = String(valor ?? "").trim().replace(/\s+/g, " ");
+  if (nome.length < 3) throw new ErroDoUsuario("Digite o nome do supervisor.");
+  if (nome.length > 80) throw new ErroDoUsuario("Nome comprido demais.");
+  return nome;
+}
+
+// ---------------------------------------------------------------- ações
+// Conta linhas sem baixar a lista (só o total que vem no cabeçalho)
+async function contar(env, http, caminho) {
+  const r = await chamar(env, http, `/rest/v1/${caminho}`, {
+    method: "HEAD",
+    headers: { Prefer: "count=exact", Range: "0-0" },
+  });
+  return Number((r.headers.get("content-range") ?? "").split("/")[1] ?? 0) || 0;
+}
+
+async function listar(env, http) {
+  const perfis = await banco(
+    env,
+    http,
+    "fca_perfis?select=*&papel=in.(vendedor,supervisor)&order=nome",
+  );
+  const usuarios = await chamar(env, http, "/auth/v1/admin/users?page=1&per_page=1000");
+  if (!usuarios.ok) throw new Error(`Não consegui ler os logins (${usuarios.status}).`);
+  const porId = new Map((usuarios.json.users ?? []).map((u) => [u.id, u]));
+
+  const vendedores = [];
+  const supervisores = [];
+  const temSupervisor = perfis.some((p) => p.papel === "supervisor");
+  const equipes = temSupervisor ? await banco(env, http, "fca_equipes?select=codsupervisor,nome") : [];
+  const nomeDaEquipe = new Map(equipes.map((e) => [e.codsupervisor, e.nome]));
+
+  for (const p of perfis) {
+    const u = porId.get(p.id);
+    const comum = {
+      id: p.id,
+      nome: p.nome,
+      ativo: p.ativo,
+      email: u?.email ?? null,
+      ultimo_acesso: u?.last_sign_in_at ?? null,
+      criado_em: p.criado_em,
+    };
+    if (p.papel === "vendedor") {
+      vendedores.push({ ...comum, codusur: p.codusur, clientes: await contar(env, http, `fca_clientes?select=codcli&codusur=eq.${p.codusur}`) });
+    } else {
+      supervisores.push({
+        ...comum,
+        codsupervisor: p.codsupervisor,
+        equipe: nomeDaEquipe.get(p.codsupervisor) ?? `Equipe ${p.codsupervisor}`,
+        vendedores: await contar(env, http, `fca_rcas?select=codusur&codsupervisor=eq.${p.codsupervisor}&ativo=eq.true`),
+      });
+    }
+  }
+  return { vendedores, supervisores };
+}
+
+// Equipes do Winthor, com quantos vendedores ativos e clientes cada uma tem
+async function listarEquipes(env, http) {
+  const col = await descobrirColunas(env, http);
+  const equipes = await powerBi(
+    env,
+    http,
+    `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] <> 9999 && ${col.filtroEquipe}),
+      "codsupervisor", Supervisor[CODSUPERVISOR], "nome", Supervisor[NOME])`,
+  );
+  const vendedores = await powerBi(
+    env,
+    http,
+    `EVALUATE SELECTCOLUMNS(FILTER(PCUSUARI, ${col.statusVendedor} = "ATIVO"), "codusur", PCUSUARI[CODUSUR], "codsupervisor", PCUSUARI[CODSUPERVISOR])`,
+  );
+  const clientes = await powerBi(env, http, `EVALUATE SUMMARIZECOLUMNS(PCCLIENTE[CODUSUR1], "n", COUNTROWS(PCCLIENTE))`);
+  const clientesDoRca = new Map(clientes.map((c) => [c.CODUSUR1, c.n]));
+  const jaTem = await banco(env, http, "fca_perfis?select=codsupervisor,nome,ativo&papel=eq.supervisor");
+  const acessoDaEquipe = new Map(jaTem.map((p) => [p.codsupervisor, { nome: p.nome, ativo: p.ativo }]));
+
+  const lista = equipes.map((e) => {
+    const daEquipe = vendedores.filter((v) => v.codsupervisor === e.codsupervisor);
+    const comClientes = daEquipe.filter((v) => (clientesDoRca.get(v.codusur) ?? 0) > 0);
+    return {
+      codsupervisor: e.codsupervisor,
+      nome: nomeBonito(e.nome),
+      vendedores: comClientes.length,
+      clientes: comClientes.reduce((soma, v) => soma + clientesDoRca.get(v.codusur), 0),
+      ja_tem_acesso: acessoDaEquipe.get(e.codsupervisor) ?? null,
+    };
+  });
+  // Em ordem de nome (assim as "Equipe ..." ficam juntas; "Livre" não fica no topo só por ser grande)
+  lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return { equipes: lista };
+}
+
+async function buscarRca(env, http, corpo) {
+  const codusur = validarRca(corpo.codusur);
+  const dados = await dadosDoRca(env, http, codusur);
+  const [jaTem] = await banco(env, http, `fca_perfis?select=nome,ativo&codusur=eq.${codusur}&papel=eq.vendedor`);
+  return { ...dados, ja_tem_acesso: jaTem ? { nome: jaTem.nome, ativo: jaTem.ativo } : null };
+}
+
+async function criar(env, http, corpo) {
+  const codusur = validarRca(corpo.codusur);
+  const email = validarEmail(corpo.email);
+  const senha = validarSenha(corpo.senha);
+
+  const [jaTem] = await banco(env, http, `fca_perfis?select=id,ativo&codusur=eq.${codusur}&papel=eq.vendedor`);
+  if (jaTem) {
+    throw new ErroDoUsuario(
+      jaTem.ativo
+        ? `O RCA ${codusur} já tem acesso. Use "Nova senha" na lista.`
+        : `O RCA ${codusur} já teve acesso e está desativado. Use "Reativar" na lista.`,
+    );
+  }
+  const dados = await dadosDoRca(env, http, codusur);
+  const { id, copia } = await criarLogin(env, http, {
+    email,
+    senha,
+    perfil: { nome: dados.nome, papel: "vendedor", codusur, ativo: true },
+  });
+  return { id, nome: dados.nome, codusur, email, clientes_no_power_bi: dados.clientes, copia };
+}
+
+async function criarSupervisor(env, http, corpo) {
+  const codsupervisor = validarEquipe(corpo.codsupervisor);
+  const nome = nomeBonito(validarNome(corpo.nome));
+  const email = validarEmail(corpo.email);
+  const senha = validarSenha(corpo.senha);
+
+  const [jaTem] = await banco(env, http, `fca_perfis?select=id,nome,ativo&codsupervisor=eq.${codsupervisor}&papel=eq.supervisor`);
+  if (jaTem) {
+    throw new ErroDoUsuario(
+      jaTem.ativo
+        ? `Esta equipe já tem supervisor com acesso (${jaTem.nome}). Use "Nova senha" na lista.`
+        : `Esta equipe já teve supervisor (${jaTem.nome}) e o acesso está desativado. Use "Reativar" na lista.`,
+    );
+  }
+  const [equipe] = await powerBi(
+    env,
+    http,
+    `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] = ${codsupervisor}), "nome", Supervisor[NOME])`,
+  );
+  if (!equipe?.nome) throw new ErroDoUsuario(`A equipe ${codsupervisor} não existe no Winthor (Power BI).`);
+
+  const { id, copia } = await criarLogin(env, http, {
+    email,
+    senha,
+    perfil: { nome, papel: "supervisor", codusur: null, codsupervisor, ativo: true },
+  });
+  return { id, nome, codsupervisor, equipe: nomeBonito(equipe.nome), email, copia };
+}
+
+// Cria o login + o perfil e chama o robô de cópia. Usado para vendedor e supervisor.
+async function criarLogin(env, http, { email, senha, perfil }) {
+  // 1) Cria o login (já confirmado: não precisa clicar em e-mail nenhum)
+  const novo = await chamar(env, http, "/auth/v1/admin/users", {
+    method: "POST",
+    body: JSON.stringify({ email, password: senha, email_confirm: true, user_metadata: { nome: perfil.nome } }),
+  });
+  if (!novo.ok) {
+    const msg = JSON.stringify(novo.json ?? "");
+    if (/already|exists|registered/i.test(msg)) throw new ErroDoUsuario("Já existe um login com esse e-mail.");
+    if (/password/i.test(msg)) throw new ErroDoUsuario("Senha fraca demais. Use letras, números e símbolo.");
+    throw new Error(`Não consegui criar o login (${novo.status}): ${msg.slice(0, 200)}`);
+  }
+  const id = novo.json.id ?? novo.json.user?.id;
+
+  // 2) Liga o login ao perfil. Se falhar, desfaz o login para não sobrar "login sem perfil".
+  try {
+    await banco(env, http, "fca_perfis", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ id, ...perfil }),
+    });
+  } catch (erro) {
+    await chamar(env, http, `/auth/v1/admin/users/${id}`, { method: "DELETE" });
+    throw erro;
+  }
+
+  // 3) Chama o robô de cópia na hora, para os clientes aparecerem já
+  let copia = null;
+  const chave = env.SUPABASE_ANON_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    const r = await http(`${env.SUPABASE_URL}/functions/v1/sincronizar-clientes`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${chave}`, apikey: chave, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    copia = await r.json();
+  } catch {
+    copia = null; // se falhar, o agendamento de 15 em 15 minutos copia depois
+  }
+  return { id, copia };
+}
+
+// A aprovadora só mexe em acessos de vendedor e de supervisor (nunca de outra aprovadora)
+async function perfilGerenciavel(env, http, id) {
+  const [perfil] = await banco(env, http, `fca_perfis?select=papel&id=eq.${id}`);
+  if (!perfil || !["vendedor", "supervisor"].includes(perfil.papel)) throw new ErroDoUsuario("Acesso não encontrado.");
+  return perfil;
+}
+
+async function ativar(env, http, corpo, quem) {
+  const id = validarId(corpo.id);
+  if (id === quem) throw new ErroDoUsuario("Você não pode desativar o seu próprio acesso.");
+  await perfilGerenciavel(env, http, id);
+  const ativo = corpo.ativo === true;
+  await banco(env, http, `fca_perfis?id=eq.${id}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ ativo }),
+  });
+  return { id, ativo };
+}
+
+async function novaSenha(env, http, corpo) {
+  const id = validarId(corpo.id);
+  const senha = validarSenha(corpo.senha);
+  await perfilGerenciavel(env, http, id);
+  const r = await chamar(env, http, `/auth/v1/admin/users/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ password: senha }),
+  });
+  if (!r.ok) throw new Error(`Não consegui trocar a senha (${r.status}).`);
+  return { id, ok: true };
+}
+
+// ---------------------------------------------------------------- o robô
+export async function gerenciar(envOriginal, { http = fetch, authorization, corpo }) {
+  const env = prepararEnv(envOriginal);
+  try {
+    for (const nome of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "PBI_TENANT_ID", "PBI_CLIENT_ID", "PBI_CLIENT_SECRET"]) {
+      if (!env[nome]) throw new Error(`Falta o segredo ${nome}.`);
+    }
+    const quem = await quemChamou(env, http, authorization);
+    const acao = corpo?.acao;
+    let resultado;
+    if (acao === "listar") resultado = await listar(env, http);
+    else if (acao === "buscar_rca") resultado = await buscarRca(env, http, corpo);
+    else if (acao === "criar") resultado = await criar(env, http, corpo);
+    else if (acao === "listar_equipes") resultado = await listarEquipes(env, http);
+    else if (acao === "criar_supervisor") resultado = await criarSupervisor(env, http, corpo);
+    else if (acao === "ativar") resultado = await ativar(env, http, corpo, quem);
+    else if (acao === "nova_senha") resultado = await novaSenha(env, http, corpo);
+    else throw new ErroDoUsuario("Ação desconhecida.");
+    return { status: 200, json: resultado };
+  } catch (erro) {
+    if (erro instanceof ErroDoUsuario) return { status: 400, json: { erro: erro.message } };
+    return { status: 500, json: { erro: "Algo deu errado no servidor. Tente de novo.", detalhe: String(erro?.message ?? erro) } };
+  }
+}
+
+// ---------------------------------------------------------------- porta de entrada (só no Supabase)
+if (typeof Deno !== "undefined") {
+  Deno.serve(async (req) => {
+    if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+    let corpo = null;
+    try {
+      corpo = await req.json();
+    } catch {
+      corpo = null;
+    }
+    const r = await gerenciar(Deno.env.toObject(), { authorization: req.headers.get("Authorization"), corpo });
+    return new Response(JSON.stringify(r.json), {
+      status: r.status,
+      headers: { ...CORS, "Content-Type": "application/json" },
+    });
+  });
+}

@@ -1,0 +1,77 @@
+/* =====================================================================
+   Solução Inteligente (demonstração) — base visual (tema claro)
+   Todas as cores ficam aqui. Para mudar o app inteiro, mude aqui.
+   Cores do logo: azul-marinho #092332, azul-petróleo #00809A,
+   verde-limão #94C80C e verde #81AE47.
+   ===================================================================== */
+
+:root {
+  /* Marca (os nomes "azul/amarelo/vermelho" vêm do app original; aqui são as cores da Solução) */
+  --azul: #00809a;
+  --azul-escuro: #092332;
+  --azul-claro: #e2f3f6;
+  --amarelo: #94c80c;
+  --vermelho: #81ae47;
+  --link: #00809a;
+  --contador: #dc2626; /* bolinha com número no menu */
+
+  /* Capa do login (artes do Gabriel, já com o logo).
+     Celular: a arte em pé, presa em cima (o formulário fica na parte de baixo, que é só fundo).
+     Computador: a arte deitada (BIGO), com o logo no centro; o cartão transparente fica à direita. */
+  --login-celular: url("/marca/solucao/capa-celular.jpg") center top / cover no-repeat;
+  --login-capa: url("/marca/solucao/capa-computador.jpg") center / cover no-repeat;
+  --login-lado: flex-end;
+
+  /* Neutros */
+  --fundo: #f4f6fa;
+  --cartao: #ffffff;
+  --borda: #e3e7ef;
+  --borda-forte: #cfd6e3;
+  --texto: #0f172a;
+  --texto-medio: #334155;
+  --texto-fraco: #64748b;
+
+  /* Situações */
+  --verde: #15803d;
+  --verde-claro: #dcfce7;
+  --laranja: #b45309;
+  --laranja-claro: #fef3c7;
+  --perigo: #dc2626;
+  --perigo-claro: #fee2e2;
+  --info: #1d4ed8;
+  --info-claro: #dbeafe;
+  --erro: #dc2626;
+
+  /* Sombras e cantos */
+  --sombra-p: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --sombra: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.06);
+  --sombra-g: 0 10px 40px rgba(15, 23, 42, 0.18);
+  --raio: 14px;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--fonte-inter), system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+button,
+textarea {
+  font: inherit;
+}

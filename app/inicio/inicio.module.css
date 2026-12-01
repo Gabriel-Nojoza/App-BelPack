@@ -1,0 +1,22 @@
+/* Enquanto descobre quem está logado */
+.carregando {
+  display: grid;
+  gap: 16px;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* Conteúdo das telas. Embaixo sobra espaço para a barra de abas do celular. */
+.conteudo {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 16px calc(96px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 900px) {
+  .conteudo {
+    padding: 0 28px 48px;
+  }
+}

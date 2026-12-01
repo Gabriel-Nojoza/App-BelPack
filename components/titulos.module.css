@@ -1,0 +1,117 @@
+/* ===== Tela Títulos em aberto ===== */
+.lista {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.cartao,
+.cartaoVencido,
+.cartaoGrave {
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-left: 4px solid var(--azul-claro);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+}
+
+.cartaoVencido {
+  border-left-color: #f59e0b;
+}
+
+.cartaoGrave {
+  border-left-color: var(--perigo);
+}
+
+.cabeca {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nomes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nomes strong {
+  font-weight: 700;
+}
+
+.nomes small {
+  color: var(--texto-fraco);
+  font-size: 0.78rem;
+}
+
+.titulos {
+  margin-top: 8px;
+  list-style: none;
+}
+
+.titulos > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--borda);
+}
+
+.titulos > li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.titulos b {
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.titulos small {
+  color: var(--texto-fraco);
+  font-size: 0.76rem;
+}
+
+.direita {
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--borda);
+  color: var(--texto-fraco);
+  font-size: 0.78rem;
+}
+
+.vazio {
+  padding: 30px 16px;
+  border-radius: var(--raio);
+  background: var(--verde-claro);
+  color: var(--verde);
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (min-width: 900px) {
+  .lista {
+    grid-template-columns: repeat(2, 1fr);
+    align-items: start;
+  }
+}

@@ -1,0 +1,171 @@
+/* ===== Tela Clientes (sem compra) ===== */
+.rotulo {
+  margin-bottom: 6px;
+  color: var(--texto-fraco);
+  font-size: 0.8rem;
+}
+
+.dois {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.busca {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--texto-fraco);
+}
+
+.busca svg {
+  position: absolute;
+  left: 14px;
+}
+
+.busca input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px 0 42px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.busca input:focus {
+  outline: 2px solid var(--azul);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.ordenar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--texto-fraco);
+  font-size: 0.82rem;
+}
+
+.ordenar select {
+  border: none;
+  background: transparent;
+  color: var(--azul);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* nome comprido não estica o cartão para fora da tela */
+  gap: 10px;
+  list-style: none;
+}
+
+.cartao {
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+}
+
+.cabeca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--laranja-claro);
+  color: var(--laranja);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.nomes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nomes strong {
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nomes small {
+  color: var(--texto-fraco);
+  font-size: 0.78rem;
+}
+
+.tres {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--fundo);
+}
+
+.tres div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tres span {
+  color: var(--texto-fraco);
+  font-size: 0.72rem;
+}
+
+.tres b {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vazio {
+  padding: 30px 16px;
+  border: 1px dashed var(--borda-forte);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  color: var(--texto-fraco);
+  text-align: center;
+}
+
+.mais {
+  height: 44px;
+  border: 1px solid var(--azul);
+  border-radius: 12px;
+  background: var(--cartao);
+  color: var(--azul);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .dois {
+    max-width: 560px;
+  }
+
+  .busca {
+    max-width: 480px;
+  }
+
+  .lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

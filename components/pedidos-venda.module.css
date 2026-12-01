@@ -1,0 +1,141 @@
+/* ===== Tela Meus pedidos (pedidos de venda) ===== */
+.lista {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.cartao,
+.cartaoBloqueado,
+.cartaoFechado {
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-left: 4px solid #f59e0b;
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+}
+
+.cartaoBloqueado {
+  border-left-color: var(--perigo);
+}
+
+.cartaoFechado {
+  border-left-color: var(--verde);
+}
+
+.cabeca {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.nomes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nomes strong {
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nomes small {
+  color: var(--texto-fraco);
+  font-size: 0.76rem;
+}
+
+.valor {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* As 4 etapas, como uma barrinha dividida */
+.etapas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+  list-style: none;
+}
+
+.etapas li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--texto-fraco);
+  font-size: 0.7rem;
+}
+
+.etapas i {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--borda);
+}
+
+.etapaFeita i {
+  background: var(--verde);
+}
+
+.etapaFeita span {
+  color: var(--texto-medio);
+}
+
+.etapaBloqueada i {
+  background: var(--perigo);
+}
+
+.etapaBloqueada span {
+  color: var(--perigo);
+  font-weight: 700;
+}
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--texto-medio);
+  font-size: 0.8rem;
+}
+
+.rodape button {
+  height: 32px;
+  padding: 0 10px;
+}
+
+.textoBloqueado {
+  color: var(--perigo);
+  font-weight: 700;
+}
+
+.vazio {
+  padding: 30px 16px;
+  border-radius: var(--raio);
+  background: var(--verde-claro);
+  color: var(--verde);
+  font-weight: 700;
+  text-align: center;
+}
+
+.mais {
+  height: 44px;
+  border: 1px solid var(--azul);
+  border-radius: 12px;
+  background: var(--cartao);
+  color: var(--azul);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .lista {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

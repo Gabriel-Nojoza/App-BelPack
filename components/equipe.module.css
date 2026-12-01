@@ -1,0 +1,111 @@
+/* ===== Tela "Equipe" do supervisor ===== */
+.lista {
+  list-style: none;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+.lista li + li {
+  border-top: 1px solid var(--borda);
+}
+
+/* A linha inteira é um botão: toca e abre a carteira do vendedor */
+.vendedor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: none;
+  background: transparent;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.vendedor:hover {
+  background: #fafbfd;
+}
+
+.avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--azul-claro);
+  color: var(--azul);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.nomes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nomes strong {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nomes small,
+.valores small {
+  color: var(--texto-fraco);
+  font-size: 0.78rem;
+}
+
+/* Barrinha de "% da carteira parada" */
+.trilho {
+  display: block;
+  height: 5px;
+  margin-top: 6px;
+  max-width: 260px;
+  border-radius: 99px;
+  background: var(--fundo);
+  overflow: hidden;
+}
+
+.uso {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+
+.valores {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.valores strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.seta {
+  flex-shrink: 0;
+  color: var(--texto-fraco);
+}
+
+.rodape {
+  margin-top: 14px;
+  color: var(--texto-fraco);
+  font-size: 0.8rem;
+}
+
+@media (min-width: 900px) {
+  .vendedor {
+    padding: 16px 20px;
+  }
+}

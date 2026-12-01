@@ -1,0 +1,254 @@
+/* Fundo escuro que cobre a tela. No celular a janela sobe de baixo. */
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.janela {
+  width: 100%;
+  max-width: 520px;
+  max-height: 94dvh;
+  overflow-y: auto;
+  padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--cartao);
+  color: var(--texto);
+  box-shadow: var(--sombra-g);
+  display: flex;
+  flex-direction: column;
+  animation: subir 0.22s ease-out;
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.topo h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.topo p {
+  color: var(--texto-fraco);
+  font-size: 0.88rem;
+}
+
+.fechar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--texto-medio);
+  cursor: pointer;
+}
+
+.saldos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--azul-claro);
+}
+
+.saldos div {
+  display: flex;
+  flex-direction: column;
+}
+
+.saldos span {
+  color: var(--texto-fraco);
+  font-size: 0.75rem;
+}
+
+.saldos strong {
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}
+
+.rotulo {
+  margin-bottom: 6px;
+  color: var(--texto-medio);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.opcional {
+  color: var(--texto-fraco);
+  font-weight: 400;
+}
+
+/* Os dois tipos, como cartões escolhíveis */
+.tipos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tipo,
+.tipoAtivo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+  color: var(--texto-medio);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tipo span,
+.tipoAtivo span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.tipo strong,
+.tipoAtivo strong {
+  font-size: 0.88rem;
+}
+
+.tipo small,
+.tipoAtivo small {
+  color: var(--texto-fraco);
+  font-size: 0.75rem;
+}
+
+.tipoAtivo {
+  border-color: var(--azul);
+  background: var(--azul-claro);
+  color: var(--azul);
+}
+
+.janela input,
+.janela textarea {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0 12px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  background: var(--cartao);
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.janela input {
+  height: 46px;
+}
+
+.janela textarea {
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.janela input:focus,
+.janela textarea:focus {
+  outline: 2px solid var(--azul);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+/* Nº do pedido e valor do pedido lado a lado */
+.duas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.duas > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.erro {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--perigo-claro);
+  color: var(--perigo);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.botoes {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cancelar,
+.enviar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancelar {
+  border: 1px solid var(--borda-forte);
+  background: var(--cartao);
+  color: var(--texto-medio);
+}
+
+.enviar {
+  border: none;
+  background: var(--azul);
+  color: #ffffff;
+}
+
+.enviar:hover {
+  background: var(--azul-escuro);
+}
+
+.enviar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* No computador a janela fica no meio da tela */
+@media (min-width: 700px) {
+  .fundo {
+    align-items: center;
+  }
+
+  .janela {
+    border-radius: 20px;
+    padding: 26px 26px 22px;
+  }
+}
