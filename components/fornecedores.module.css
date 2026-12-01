@@ -1,0 +1,336 @@
+/* ===== Fornecedores e Raio-x do fornecedor (desenho BI GO) ===== */
+
+/* Área azul: realizado à esquerda, crescimento à direita */
+.heroLinha {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.heroLinha > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.heroLinha span,
+.heroLinha small {
+  color: #b9c6e6;
+  font-size: 0.74rem;
+}
+.heroGrande {
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.heroPct {
+  color: #ffd38a;
+  font-size: 1.5rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Caixa "Leitura" */
+.leitura {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #d5e0fa;
+  border-left: 4px solid var(--info);
+  border-radius: var(--raio);
+  background: #eef4ff;
+  color: #13233f;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.leitura > b:first-child {
+  margin-right: 4px;
+  color: var(--info);
+}
+.bom {
+  color: var(--verde);
+  font-weight: 700;
+}
+.alerta {
+  color: var(--perigo);
+  font-weight: 700;
+}
+
+.titulo {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--texto-fraco);
+  font-size: 0.78rem;
+}
+.titulo b {
+  color: var(--texto);
+}
+
+/* Lista de fornecedores */
+.lista {
+  padding: 2px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--cartao);
+  box-shadow: var(--sombra-p);
+}
+.forn {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 0;
+  border-top: 1px solid var(--borda);
+}
+.forn:first-child {
+  border-top: 0;
+}
+.fornTopo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.fornTopo b {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nome {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fornLinha {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--texto-fraco);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trilho com a barra (participação ou % da meta) e a marca do ritmo */
+.trilho {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--borda);
+}
+.trilho i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 99px;
+}
+.trilho b {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  background: #13233f;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.rot {
+  color: var(--texto-fraco);
+  font-size: 0.72rem;
+}
+.pVerde,
+.pVermelho,
+.pNeutro,
+.pAzul {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pVerde {
+  background: var(--verde-claro);
+  color: var(--verde);
+}
+.pVermelho {
+  background: var(--perigo-claro);
+  color: var(--perigo);
+}
+.pNeutro {
+  background: var(--fundo);
+  color: var(--texto-medio);
+}
+.pAzul {
+  background: var(--info-claro);
+  color: var(--info);
+}
+.rx {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 4px 6px 4px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--info-claro);
+  color: var(--info);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rx:focus-visible,
+.verTodos:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+.verTodos {
+  height: 40px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--cartao);
+  color: var(--azul);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Raio-x: cabeçalho, números, produtos, seções */
+.cabRaio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cabRaio > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cabRaio b {
+  font-size: 0.95rem;
+}
+.cabRaio small {
+  color: var(--texto-fraco);
+  font-size: 0.76rem;
+}
+.ini {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--info-claro);
+  color: var(--info);
+  font-weight: 800;
+}
+.mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.mini > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+}
+.mini span,
+.mini small {
+  color: var(--texto-fraco);
+  font-size: 0.7rem;
+}
+.mini b {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.prod {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--borda);
+  font-size: 0.8rem;
+}
+.prod:nth-child(2) {
+  border-top: 0;
+}
+.prod > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.prod small {
+  color: var(--texto-fraco);
+  font-size: 0.72rem;
+}
+.prod > span:last-child {
+  text-align: right;
+}
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 0;
+}
+.secao > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.secao > div span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.secao small {
+  color: var(--texto-fraco);
+  font-size: 0.72rem;
+}
+.secao .trilho {
+  height: 7px;
+}
+
+.grafico {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+}
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--texto-fraco);
+  font-size: 0.72rem;
+}
+.legenda i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.legenda i.bola {
+  border: 1.5px solid var(--texto-fraco);
+  border-radius: 50%;
+  background: var(--cartao);
+}
+
+@media (max-width: 380px) {
+  .mini {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

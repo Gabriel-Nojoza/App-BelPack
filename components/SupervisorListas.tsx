@@ -119,7 +119,7 @@ export function ListaMeta({
 
       <div className={carregando ? r.recalculando : undefined} aria-busy={carregando}>
         <div className={v.tela} style={{ padding: 0 }}>
-          <FaixaPeriodo dados={dados} filtros={filtros} />
+          <FaixaPeriodo periodo={dados.periodo} filtros={filtros} />
           <AreaAzul dados={dados} titulo={titulo} equipe />
 
           <div className={r.kpi3}>

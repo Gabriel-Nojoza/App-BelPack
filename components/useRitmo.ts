@@ -12,6 +12,7 @@ function chaveDaBusca(acao: Acao, f: FiltrosRitmo): string {
   const comum = [f.filial, f.vendedor?.cod];
   if (acao === "clientes") return JSON.stringify([...comum, f.tipos, f.fornecedor?.cod]);
   if (acao === "titulos") return JSON.stringify([...comum, f.vencimento]);
+  if (acao === "fornecedores") return JSON.stringify([...comum, f.tipos, f.periodo, f.de, f.ate]);
   return JSON.stringify([...comum, f.tipos, f.periodo, f.de, f.ate, f.fornecedor?.cod]);
 }
 

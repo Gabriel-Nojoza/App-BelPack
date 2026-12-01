@@ -5,11 +5,12 @@
 // Os dados vêm uma vez só (lib/supervisor.ts) e as 5 abas usam o mesmo pacote.
 // Endereço: ?rca=1808 abre o raio-x; ?rca=1808&ver=meta abre "as telas dele" (como o vendedor vê).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, BarChart3, Check, ChevronLeft, ChevronRight, FileText, MessageCircle, Receipt, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, Check, ChevronLeft, ChevronRight, FileText, MessageCircle, Package, Receipt, Users } from "lucide-react";
 import Capa, { type Destino } from "./Capa";
 import Esqueleto from "./Esqueleto";
 import TelaClientes from "./TelaClientes";
 import TelaFicha from "./TelaFicha";
+import TelaFornecedores from "./TelaFornecedores";
 import TelaMeta from "./TelaMeta";
 import TelaPedidos from "./TelaPedidos";
 import TelaTitulos from "./TelaTitulos";
@@ -39,14 +40,15 @@ import capa from "./capa.module.css";
 import v from "./vendedor.module.css";
 import s from "./supervisor.module.css";
 
-export type AbaSupervisor = "inicio" | "equipe" | "clientes" | "pedidos" | "titulos";
-type Ver = "inicio" | "meta" | "clientes" | "pedidos" | "titulos";
+export type AbaSupervisor = "inicio" | "equipe" | "clientes" | "pedidos" | "titulos" | "fornecedores";
+type Ver = "inicio" | "meta" | "clientes" | "pedidos" | "titulos" | "fornecedores";
 const VER: { id: Ver; rotulo: string }[] = [
   { id: "inicio", rotulo: "Início" },
   { id: "meta", rotulo: "Meta" },
   { id: "clientes", rotulo: "Clientes" },
   { id: "pedidos", rotulo: "Pedidos" },
   { id: "titulos", rotulo: "Títulos" },
+  { id: "fornecedores", rotulo: "Fornecedores" },
 ];
 
 type Props = {
@@ -185,6 +187,13 @@ export default function Supervisor({ aba, toques, nome, onAba }: Props) {
         <ListaPedidos key={toques} e={equipe} nome={nome} onFicha={abrirFicha} />
       ) : aba === "titulos" ? (
         <ListaTitulos key={toques} e={equipe} nome={nome} onFicha={abrirFicha} />
+      ) : aba === "fornecedores" ? (
+        <TelaFornecedores
+          key={toques}
+          supervisor
+          equipe={equipe.vendedores.map((x) => ({ cod: x.codusur, nome: x.nome }))}
+          quem={`Equipe de ${primeiroNome(nome)} · ${plural(equipe.vendedores.length, "vendedor", "vendedores")}`}
+        />
       ) : (
         <CapaSupervisor e={equipe} nome={nome} onIr={irDaCapa} />
       )}
@@ -255,12 +264,12 @@ function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba
       ir: () => onIr("titulos"),
     },
     {
-      titulo: "Positivação",
-      texto: `${e.positivados.toLocaleString("pt-BR")} de ${plural(e.clientes, "cliente", "clientes")}`,
+      titulo: "Fornecedores",
+      texto: "venda da equipe · raio-x",
       fundo: "#e7edfc",
       cor: "#1d4ed8",
-      icone: <Check size={20} />,
-      ir: () => onIr("equipe"),
+      icone: <Package size={20} />,
+      ir: () => onIr("fornecedores"),
     },
   ];
 
@@ -551,7 +560,7 @@ function TelasDele({
   onVoltar: () => void;
 }) {
   function irDaCapa(destino: Destino) {
-    if (destino === "meta" || destino === "clientes" || destino === "pedidos" || destino === "titulos") onVer(destino);
+    if (destino === "meta" || destino === "clientes" || destino === "pedidos" || destino === "titulos" || destino === "fornecedores") onVer(destino);
     else if (destino === "ficha") onVer("clientes");
   }
 
@@ -585,6 +594,8 @@ function TelasDele({
         <TelaPedidos key={vend.codusur} codusur={vend.codusur} />
       ) : ver === "titulos" ? (
         <TelaTitulos key={vend.codusur} codusur={vend.codusur} onFicha={onFicha} />
+      ) : ver === "fornecedores" ? (
+        <TelaFornecedores key={vend.codusur} codusur={vend.codusur} quem={vend.nome} />
       ) : (
         <Capa key={vend.codusur} papel="vendedor" nome={vend.nome} codusur={vend.codusur} onIr={irDaCapa} somenteLeitura />
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Contact, DollarSign, FileText, Gauge, Receipt, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock, DollarSign, FileText, Gauge, Package, Receipt, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { moeda } from "@/lib/formato";
 import Esqueleto from "./Esqueleto";
@@ -35,7 +35,7 @@ type LinhaCapa = {
 };
 
 // Para onde os atalhos levam (a tela inicial do app decide como abrir).
-export type Destino = "meta" | "clientes" | "titulos" | "credito" | "pedidos" | "ficha" | "equipe" | "semcompra";
+export type Destino = "meta" | "clientes" | "titulos" | "credito" | "pedidos" | "ficha" | "equipe" | "semcompra" | "fornecedores";
 
 type Props = {
   papel: "vendedor" | "supervisor";
@@ -290,7 +290,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
             texto={`${plural(Math.max(0, soma("abertos") - bloqueados), "em aberto", "em aberto")} · ${plural(bloqueados, "bloqueado", "bloqueados")}`}
             onClick={() => onIr("pedidos")}
           />
-          <Cartao icone={<Contact size={20} />} cor="azul" titulo="Ficha do cliente" texto="compras, crédito e mix" onClick={() => onIr("ficha")} />
+          <Cartao icone={<Package size={20} />} cor="azul" titulo="Fornecedores" texto="venda por fornecedor · raio-x" onClick={() => onIr("fornecedores")} />
         </div>
       ) : (
         <div className={styles.atalhos}>

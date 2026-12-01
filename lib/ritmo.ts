@@ -96,8 +96,61 @@ async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-// Telas do supervisor: Clientes, Pedidos e Títulos com os mesmos filtros
-export type Acao = "ritmo" | "clientes" | "pedidos" | "titulos";
+// Telas do supervisor: Clientes, Pedidos e Títulos com os mesmos filtros; Fornecedores e Raio-x (vendedor e supervisor)
+export type Acao = "ritmo" | "clientes" | "pedidos" | "titulos" | "fornecedores" | "raiox";
+
+// ---- Fornecedores (base: pedidos enviados). "1" = mesmo período do ano anterior; null = o Power BI não guarda aquelas datas.
+export type Comparar = { mesmoPeriodo: boolean; ano: boolean; ini1: string; fim1: string };
+export type PeriodoForn = Ritmo["periodo"];
+export type TotalForn = {
+  valor: number;
+  valor1: number | null;
+  ano: number;
+  ano1: number | null;
+  clientes: number;
+  clientes1: number | null;
+  produtos: number;
+  produtos1: number | null;
+  tendencia: number;
+};
+export type LinhaFornecedor = {
+  cod: number;
+  nome: string;
+  meta: number | null; // meta por fornecedor (null = a empresa não cadastra)
+  valor: number;
+  valor1: number | null;
+  ano: number;
+  ano1: number | null;
+  clientes: number;
+  produtos: number;
+};
+export type Fornecedores = {
+  hoje: string;
+  desde: string | null; // desde quando o Power BI guarda pedidos
+  periodo: PeriodoForn;
+  comparar: Comparar;
+  atualizado: string | null;
+  total: TotalForn & { fornecedores: number };
+  fornecedores: LinhaFornecedor[];
+};
+export type RaioXFornecedor = {
+  hoje: string;
+  desde: string | null;
+  periodo: PeriodoForn;
+  comparar: Comparar;
+  atualizado: string | null;
+  fornecedor: Escolha;
+  total: TotalForn;
+  meses: { mes: number; atual: number | null; anterior: number | null }[];
+  produtos: { cod: number; nome: string; valor: number; valor1: number | null; clientes: number }[];
+  secoes: { nome: string; valor: number; valor1: number | null; produtos: number }[];
+};
+
+// Crescimento em % (null = sem base para comparar)
+export function crescimento(atual: number, anterior: number | null): number | null {
+  if (anterior === null || anterior <= 0) return null;
+  return ((atual - anterior) / anterior) * 100;
+}
 export type Compras = { hoje: string; meses: number; compras: { codusur: number; codcli: number; ultima: string | null; media: number }[] };
 export type Abertos = {
   hoje: string;
@@ -185,7 +238,9 @@ export const NOME_VENCIMENTO: Record<Vencimento, string> = { todos: "Todos os ve
 
 // Quais filtros cada tela usa
 export type Grupos = { tipo: boolean; periodo: boolean; filial: boolean; situacao: boolean; vendedor: boolean; fornecedor: boolean; base: boolean; vencimento: boolean };
-export const GRUPOS_TELA: Record<"meta" | "equipe" | "clientes" | "pedidos" | "titulos", Grupos> = {
+export const GRUPOS_TELA: Record<"meta" | "equipe" | "clientes" | "pedidos" | "titulos" | "fornecedores" | "fornecedoresEquipe", Grupos> = {
+  fornecedores: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: false, fornecedor: false, base: false, vencimento: false },
+  fornecedoresEquipe: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: true, fornecedor: false, base: false, vencimento: false },
   meta: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: false, fornecedor: true, base: true, vencimento: false },
   equipe: { tipo: true, periodo: true, filial: true, situacao: true, vendedor: true, fornecedor: true, base: true, vencimento: false },
   clientes: { tipo: true, periodo: false, filial: true, situacao: true, vendedor: true, fornecedor: true, base: false, vencimento: false },

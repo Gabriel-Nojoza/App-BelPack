@@ -13,6 +13,7 @@ import PainelAprovacao, { type Filtro } from "@/components/PainelAprovacao";
 import TelaClientes from "@/components/TelaClientes";
 import TelaCredito from "@/components/TelaCredito";
 import TelaFicha from "@/components/TelaFicha";
+import TelaFornecedores from "@/components/TelaFornecedores";
 import TelaMeta from "@/components/TelaMeta";
 import TelaPedidos from "@/components/TelaPedidos";
 import TelaTitulos from "@/components/TelaTitulos";
@@ -29,7 +30,7 @@ type Perfil = {
 // Primeira tela de cada tipo de acesso
 const ABA_INICIAL: Record<Perfil["papel"], string> = { vendedor: "inicio", aprovador: "fila", supervisor: "inicio" };
 
-const ABAS_SUPERVISOR: AbaSupervisor[] = ["inicio", "equipe", "clientes", "pedidos", "titulos"];
+const ABAS_SUPERVISOR: AbaSupervisor[] = ["inicio", "equipe", "clientes", "pedidos", "titulos", "fornecedores"];
 
 // Qual item do menu da aprovadora mostra qual parte do painel.
 const FILTRO_DA_ABA: Record<string, Filtro> = { fila: "pendente", lancar: "aprovado", historico: "historico" };
@@ -93,6 +94,7 @@ export default function Inicio() {
       if (meuPerfil.papel === "supervisor" && endereco.has("rca")) setAba("equipe");
       else if (meuPerfil.papel === "vendedor" && endereco.has("lista")) setAba("credito");
       else if (meuPerfil.papel === "vendedor" && endereco.has("cli")) setAba("clientes");
+      else if (endereco.has("forn")) setAba("fornecedores");
       else setAba(ABA_INICIAL[meuPerfil.papel]);
     }
 
@@ -217,6 +219,8 @@ export default function Inicio() {
             <TelaPedidos key={toques} />
           ) : aba === "titulos" ? (
             <TelaTitulos key={toques} onFicha={abrirFicha} />
+          ) : aba === "fornecedores" ? (
+            <TelaFornecedores key={toques} quem={perfil.nome} />
           ) : (
             <TelaCredito key={toques} />
           )

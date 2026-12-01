@@ -25,8 +25,8 @@ export function CabecalhoRitmo({ titulo, quem, atualizado, onFiltros }: { titulo
 }
 
 // ---------------------------------------------------------------- Período · Dados até · Final · Faltam
-export function FaixaPeriodo({ dados, filtros }: { dados: Ritmo; filtros: FiltrosRitmo }) {
-  const p = dados.periodo;
+// (usa só o período: serve para a Meta, a Equipe e os Fornecedores)
+export function FaixaPeriodo({ periodo: p, filtros }: { periodo: Pick<Ritmo["periodo"], "ini" | "fim" | "mesFim" | "diasRestantes">; filtros: FiltrosRitmo }) {
   const fechado = p.diasRestantes === 0;
   return (
     <div className={r.periodo}>
