@@ -1,10 +1,18 @@
-# Solução Inteligente — App de Vendas (demonstração)
+# BIGO — App de Vendas da BelPack Embalagens
 
 App de vendas ligado ao Power BI do Winthor: o vendedor vê a meta, os clientes sem compra, os títulos,
 os pedidos e a ficha de cada cliente, e pede crédito ou aumento de limite; o supervisor acompanha a equipe;
 a aprovação decide os pedidos de crédito e cria os acessos.
 
-Esta versão usa **dados fictícios** (modelo PORTIFOLIO_COMERCIAL) para apresentação.
+Cópia do app de demonstração (`C:\Users\gabri\solucao-demo`, commit 440fc68), com o mesmo visual e as mesmas telas,
+ligada ao Power BI da BelPack:
+
+- Workspace **BOT BELPACK MODELO** (id `9be2e484-5b9b-4230-803b-4af37d70db9d`).
+- Modelo semântico **BELPACK_COMERCIAL** — id **ainda não pego**. No código está `PREENCHER_ID_BELPACK_COMERCIAL`
+  (em `supabase/functions/*/index.ts`); o segredo `PBI_DATASET_ID` do Supabase tem prioridade sobre ele.
+- O robô do Power BI (SOLUCAO-N8N) precisa estar como **Contribuidor** nesse workspace.
+- Banco: projeto Supabase **próprio da BelPack** (não usar o "Portifolio" da demonstração).
+- Logo da barra do topo: `public/marca/belpack/logo.png` (recortado de `referencias/logo-belpack-original.png`).
 
 ## Telas
 - **Vendedor:** Início (meta do mês, avisos do dia e atalhos), Meta (área azul da tela de Ritmo do BI, filtros no logo "BI ▾"), Clientes sem compra (20/30/60/90 dias),
@@ -37,4 +45,4 @@ Esta versão usa **dados fictícios** (modelo PORTIFOLIO_COMERCIAL) para apresen
 Banco que já existia antes do robô ritmo-bi: rodar `supabase/13-ritmo-bi.sql` (tabela do cache).
 
 ## Publicar no servidor
-Ver `PUBLICAR-NA-VPS.md` (PM2 na porta 3020).
+Ver `PUBLICAR-NA-VPS.md` (PM2 na porta 3030, nome `belpack`).

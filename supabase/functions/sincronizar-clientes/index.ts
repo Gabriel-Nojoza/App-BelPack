@@ -1,5 +1,5 @@
 // =====================================================================
-// Solução Inteligente (demonstração): robô "sincronizar-clientes" (Edge Function do Supabase)
+// BelPack (BIGO): robô "sincronizar-clientes" (Edge Function do Supabase)
 //
 // O agendador do Supabase chama este robô a cada 15 minutos. Ele:
 //   1. pergunta ao Power BI a hora da última atualização (tabela Atualizacao);
@@ -18,16 +18,16 @@
 //   PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET   (obrigatórios)
 //   N8N_WEBHOOK_URL                                   (opcional: avisos no Telegram)
 //   PBI_DATASET_ID                                    (opcional: outro modelo do Power BI;
-//                                                      sem ele, usa o PORTIFOLIO_COMERCIAL)
+//                                                      sem ele, usa o BELPACK_COMERCIAL)
 //   PBI_COPIAR                                        (opcional: "acessos" = só quem tem login e
 //                                                      as equipes com supervisor, o padrão aqui
-//                                                      porque o PORTIFOLIO é grande; "todos")
+//                                                      para copiar só o necessário; "todos")
 // O Supabase já entrega sozinho: SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.
 //
 // Chamar à mão (força a cópia mesmo sem mudança): POST .../sincronizar-clientes?forcar=1
 // =====================================================================
 
-const DATASET = "635da640-7bb8-4cb0-9924-d21cea92d2d2"; // PORTIFOLIO_COMERCIAL (workspace BOT SOLUCAO INTELIGENTE, dados fictícios)
+const DATASET = "PREENCHER_ID_BELPACK_COMERCIAL"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 const HORAS_ALERTA = 6; // Power BI parado há mais que isso (das 8h às 19h) -> alerta
 const LOTE = 1000; // linhas gravadas por vez
 const AO_MESMO_TEMPO = 4; // lotes enviados ao banco em paralelo (copiar tudo cabe no tempo do Supabase)
@@ -452,7 +452,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
         const desde = new Date(agora.getTime() - HORAS_ALERTA * 3_600_000).toISOString();
         const recentes = await banco(env, http, `fca_sincronizacoes?select=id&status=eq.alerta&iniciado_em=gte.${desde}&limit=1`);
         if (recentes.length === 0) {
-          const texto = `⚠️ Solução Inteligente (demo): o Power BI não atualiza desde ${hora(pbiIso)} (${Math.floor(horasParado)} h). Os vendedores estão vendo saldos dessa hora.`;
+          const texto = `⚠️ BelPack (BIGO): o Power BI não atualiza desde ${hora(pbiIso)} (${Math.floor(horasParado)} h). Os vendedores estão vendo saldos dessa hora.`;
           await registrar(env, http, { iniciado_em: agora.toISOString(), status: "alerta", pbi_atualizado_em: pbiIso, rcas, mensagem: texto });
           await avisar(env, http, { evento: "power_bi_parado", texto, pbi_atualizado_em: pbiIso });
           return { status: "alerta", pbi_atualizado_em: pbiIso, texto };
@@ -580,7 +580,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     // Vendedores que têm cliente (no modo "todos" a lista tem também quem não tem carteira)
     const comCarteira = new Set(linhas.map((l) => l.codusur)).size;
     const texto =
-      `✅ Solução Inteligente (demo): saldos atualizados com o Power BI de ${hora(pbiIso)}. ` +
+      `✅ BelPack (BIGO): saldos atualizados com o Power BI de ${hora(pbiIso)}. ` +
       `${linhas.length.toLocaleString("pt-BR")} clientes de ${comCarteira} ${comCarteira === 1 ? "vendedor" : "vendedores"}` +
       (transferidos ? `; ${transferidos} mudaram de vendedor.` : ".");
     await registrar(env, http, { iniciado_em: agora.toISOString(),
@@ -594,7 +594,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     await avisar(env, http, { evento: "atualizado", texto, pbi_atualizado_em: pbiIso, clientes: linhas.length, vendedores: comCarteira });
     return { status: "ok", pbi_atualizado_em: pbiIso, clientes: linhas.length, vendedores: comCarteira, transferidos, capa, duracao_ms: Date.now() - inicio, texto };
   } catch (erro) {
-    const texto = `❌ Solução Inteligente (demo): a cópia do Power BI falhou. ${erro instanceof Error ? erro.message : String(erro)}`;
+    const texto = `❌ BelPack (BIGO): a cópia do Power BI falhou. ${erro instanceof Error ? erro.message : String(erro)}`;
     try {
       await registrar(env, http, { iniciado_em: agora.toISOString(), status: "erro", pbi_atualizado_em: pbiIso, rcas, duracao_ms: Date.now() - inicio, mensagem: texto });
     } catch {

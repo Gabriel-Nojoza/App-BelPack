@@ -1,5 +1,5 @@
 -- =====================================================================
--- Solução Inteligente (demonstração): PRIMEIRO ACESSO (a aprovadora)
+-- BelPack (BIGO): PRIMEIRO ACESSO (a aprovadora)
 --
 -- O primeiro login precisa ser criado à mão; os outros (Carlos, Sandra...)
 -- a aprovadora cria pela tela "Acessos" do app.

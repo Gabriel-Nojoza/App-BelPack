@@ -1,12 +1,12 @@
 -- =====================================================================
--- Solução Inteligente (demonstração): INSTALAÇÃO COMPLETA do banco
+-- BelPack (BIGO): INSTALAÇÃO COMPLETA do banco
 -- Rode UMA vez, num projeto Supabase novo e vazio (SQL Editor > New query > Run).
 -- Junta, na ordem: banco.sql (sem dados de teste), 03, 04, 05, 07, 08, 09 e as permissões (02).
 -- Não precisa rodar os arquivos separados.
 -- =====================================================================
 
 -- =====================================================================
--- Solução Inteligente: banco de dados (Supabase)
+-- BelPack (BIGO): banco de dados (Supabase)
 -- Todas as tabelas começam com "fca_" para não misturar com outros sistemas.
 -- =====================================================================
 
@@ -216,7 +216,7 @@ alter table public.fca_clientes
 
 -- ===================================================================== 05 sincronização
 -- =====================================================================
--- Solução Inteligente: registro da cópia automática do Power BI
+-- BelPack (BIGO): registro da cópia automática do Power BI
 -- Cada vez que o robô "sincronizar-clientes" copia (ou dá erro, ou avisa
 -- que o Power BI está parado), ele grava uma linha aqui.
 -- Só o robô (chave service_role) lê e grava: o app não enxerga esta tabela.
@@ -243,7 +243,7 @@ alter table public.fca_sincronizacoes enable row level security;
 
 -- ===================================================================== 07 supervisor
 -- =====================================================================
--- Solução Inteligente: perfil SUPERVISOR
+-- BelPack (BIGO): perfil SUPERVISOR
 --
 -- O supervisor entra no app e vê os vendedores da equipe dele (a equipe
 -- vem do Winthor: PCUSUARI.CODSUPERVISOR) e os clientes de cada vendedor.
@@ -381,7 +381,7 @@ select 'perfis com a coluna codsupervisor', count(*) from public.fca_perfis wher
 
 -- ===================================================================== 08 capa
 -- =====================================================================
--- Solução Inteligente: dados da CAPA (tela inicial depois do login)
+-- BelPack (BIGO): dados da CAPA (tela inicial depois do login)
 --
 -- O robô de cópia passa a trazer do Power BI, para os mesmos vendedores
 -- cujos clientes ele já copia:
@@ -580,7 +580,7 @@ union all select 'fca_titulos', count(*) from public.fca_titulos;
 
 -- ===================================================================== 09 telas do vendedor
 -- =====================================================================
--- Solução Inteligente: dados das telas do vendedor (desenho "App BI Push")
+-- BelPack (BIGO): dados das telas do vendedor (desenho "App BI Push")
 --
 --   fca_clientes      + telefone, cidade, bloqueado, média de compra por mês
 --   fca_pedidos       todos os pedidos dos últimos meses (com hora, posição e
@@ -792,7 +792,7 @@ union all select 'clientes com a coluna telefone', count(*) from public.fca_clie
 
 -- ===================================================================== 02 permissões (projetos novos sem "grant API access automatically")
 -- =====================================================================
--- Solução Inteligente (demonstração): PERMISSÕES do banco
+-- BelPack (BIGO): PERMISSÕES do banco
 --
 -- Projetos Supabase novos podem vir sem "Grant API access to new tables
 -- automatically". Aí o robô (chave service_role) recebe "permission denied".

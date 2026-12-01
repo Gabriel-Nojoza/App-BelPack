@@ -1,5 +1,5 @@
 // =====================================================================
-// Solução Inteligente (demonstração): robô "gerenciar-vendedores" (Edge Function do Supabase)
+// BelPack (BIGO): robô "gerenciar-vendedores" (Edge Function do Supabase)
 //
 // Usado pela tela "Vendedores" da aprovadora. Criar login precisa da chave
 // mestra do Supabase, que NUNCA pode ficar no app; por isso fica aqui.
@@ -18,7 +18,7 @@
 // Usa os mesmos segredos do robô sincronizar-clientes (PBI_*).
 // =====================================================================
 
-const DATASET = "635da640-7bb8-4cb0-9924-d21cea92d2d2"; // PORTIFOLIO_COMERCIAL (dados fictícios); troque com o segredo PBI_DATASET_ID
+const DATASET = "PREENCHER_ID_BELPACK_COMERCIAL"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Solução Inteligente (demonstração): agenda o robô "sincronizar-clientes" a cada 15 minutos
+-- BelPack (BIGO): agenda o robô "sincronizar-clientes" a cada 15 minutos
 -- das 07:00 às 20:45 (horário de Fortaleza). O cron do Supabase usa UTC:
 -- "10-23" em UTC = 07h às 20h em Fortaleza.
 --

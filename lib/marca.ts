@@ -1,5 +1,5 @@
-// Marca do app de DEMONSTRAÇÃO da Solução Inteligente.
-// As CORES ficam no globals.css ([data-marca="solucao"]).
+// Marca do app BIGO da BelPack Embalagens (mesmo visual da demonstração).
+// As CORES ficam no globals.css ([data-marca="solucao"]); o id continua "solucao" para manter o mesmo estilo.
 
 export type Marca = {
   id: "solucao";
@@ -19,9 +19,9 @@ export type Marca = {
 export const MARCA: Marca = {
   id: "solucao",
   nome: "BIGO", // nome do app (aba do navegador, login, topo)
-  empresa: "Solução Inteligente", // quem fala com o cliente no WhatsApp
+  empresa: "BelPack Embalagens", // quem fala com o cliente no WhatsApp
   produto: "BIGO",
-  logo: { src: "/marca/solucao/logo.png", largura: 34, altura: 34 },
+  logo: { src: "/marca/belpack/logo.png", largura: 96, altura: 34 }, // logo BelPack recortado, fundo transparente
   icone: "/marca/solucao/icone-32.png",
   iconeApple: "/marca/solucao/apple-icon.png",
   corTema: "#092332",

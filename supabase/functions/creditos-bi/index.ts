@@ -1,5 +1,5 @@
 // =====================================================================
-// Solução Inteligente: robô "creditos-bi" (Edge Function do Supabase)
+// BelPack (BIGO): robô "creditos-bi" (Edge Function do Supabase)
 //
 // O "link de dados" do Power BI. O Power BI chama este link com uma chave
 // e recebe a lista de pedidos de crédito do app (JSON). O Power BI NÃO entra no banco.

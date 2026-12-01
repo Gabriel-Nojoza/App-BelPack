@@ -1,5 +1,5 @@
 -- =====================================================================
--- Solução Inteligente (demonstração): PERMISSÕES do banco
+-- BelPack (BIGO): PERMISSÕES do banco
 --
 -- Projetos Supabase novos podem vir sem "Grant API access to new tables
 -- automatically". Aí o robô (chave service_role) recebe "permission denied".
