@@ -1,8 +1,9 @@
 # BelPack — app BIGO para o cliente BelPack Embalagens
 
-Criado em 2026-11-30. **Ainda não começou**: espere o Gabriel dizer **"vamos iniciar belpack"**.
+Criado em 2026-11-30. **Iniciado em 2026-11-30** (passos 1 e 3 feitos; no passo 2 falta o id do modelo,
+que no código está como `PREENCHER_ID_BELPACK_COMERCIAL`; passo 4 pendente). Ver NOTAS.md do projeto.
 
-## O que fazer quando ele disser "vamos iniciar belpack"
+## Plano inicial (quando ele disse "vamos iniciar belpack")
 1. Copiar o app de demonstração `C:\Users\gabri\solucao-demo` para esta pasta
    (sem `node_modules`, `.next`, `.git` e sem `.env.local` — segredos nunca vão para o git).
    Mesmo estilo, mesmas telas, mesmo nome BIGO.
