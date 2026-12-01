@@ -46,6 +46,11 @@ function curto(valor: number): string {
   return reais(valor);
 }
 const seta = (x: number) => `${x >= 0 ? "▲" : "▼"} ${porcento(Math.abs(x))}`;
+// "2026-12-01" -> "2026-11-15" (um dia qualquer do mês anterior, só para o nome do mês)
+const umMesAntesIso = (iso: string) => {
+  const [a, m] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 2, 15)).toISOString().slice(0, 10);
+};
 const mesAno = (iso: string) => `${nomeMes(iso)}/${iso.slice(2, 4)}`;
 
 type Props = { aba: AbaDiretoria; toques: number; nome: string; onAba: (aba: AbaDiretoria) => void };
@@ -93,6 +98,17 @@ function Moldura<T extends ComPeriodo>({
         <div className={u.carregando ? r.recalculando : undefined} aria-busy={u.carregando}>
           <div className={v.tela} style={{ padding: 0 }}>
             <FaixaPeriodo periodo={u.dados.periodo} filtros={u.filtros} rotulo={rotuloPeriodo?.(u.dados)} />
+            {/* Dia 1º com "até ontem": o mês ainda não tem dia fechado. Em vez de tudo zerado sem explicação, oferece o mês anterior. */}
+            {u.dados.periodo.fim < u.dados.periodo.ini && u.filtros.periodo !== "anterior" && (
+              <div className={d.semDias}>
+                <span>
+                  <b>O mês começou hoje:</b> ainda não há dia fechado para mostrar. Os números de {mesLongo(umMesAntesIso(u.dados.periodo.ini))} já estão completos.
+                </span>
+                <button type="button" onClick={() => u.aplicar({ ...u.filtros, periodo: "anterior" })}>
+                  Ver {mesLongo(umMesAntesIso(u.dados.periodo.ini))}
+                </button>
+              </div>
+            )}
             {children(u.dados)}
           </div>
         </div>

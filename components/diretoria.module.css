@@ -126,3 +126,32 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Aviso do dia 1º: o mês atual ainda não tem dia fechado */
+.semDias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid #f3d49e;
+  border-radius: var(--raio);
+  background: var(--laranja-claro);
+  color: #7a4c06;
+  font-size: 0.8rem;
+}
+.semDias button {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--azul);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.semDias button:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}

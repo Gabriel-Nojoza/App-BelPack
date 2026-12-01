@@ -35,7 +35,8 @@ export function FaixaPeriodo({
   filtros: FiltrosRitmo;
   rotulo?: string; // ex.: "Ano 2026" na curva do ano
 }) {
-  const fechado = p.diasRestantes === 0;
+  const comecou = p.fim < p.ini; // dia 1º com "até ontem": nenhum dia fechado ainda
+  const fechado = !comecou && p.diasRestantes === 0;
   return (
     <div className={r.periodo}>
       <div>
@@ -52,7 +53,7 @@ export function FaixaPeriodo({
       </div>
       <div className={r.faltam}>
         <span>Faltam</span>
-        <b>{fechado ? "fechado" : plural(p.diasRestantes, "dia útil", "dias úteis")}</b>
+        <b>{comecou ? "mês todo" : fechado ? "fechado" : plural(p.diasRestantes, "dia útil", "dias úteis")}</b>
       </div>
     </div>
   );
