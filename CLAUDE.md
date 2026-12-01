@@ -20,6 +20,13 @@ robô SOLUCAO-N8N já é Contribuidor; passo 4 pendente). Ver NOTAS.md do projet
   O produto é o BIGO; FCA foi só o primeiro cliente. Próximos clientes saem DESTE código, não da demo.
 - A FCA (congelada) e a demo continuam com `fca_`.
 
+## Publicar os robôs (decisão de 01/12/2026: automático, sem copiar e colar no painel)
+- Depois de mudar um robô em `supabase/functions/`, publicar com `npm run publicar -- <nome>` (ou `npm run publicar`
+  para os 3). Usa a Supabase CLI com o `SUPABASE_ACCESS_TOKEN` do `.env.local` (token só de Edge Functions,
+  projeto belpack, vence em 90 dias — por volta de 01/03/2027; quando vencer, gerar outro igual).
+- Verify JWT: ritmo-bi e gerenciar-vendedores desligado; sincronizar-clientes ligado (o script já faz assim).
+- Conferir depois: `curl -X POST .../functions/v1/ritmo-bi` sem login deve responder "Faça login de novo." (400).
+
 ## Regras
 - Responder em português do Brasil, de forma didática. O Gabriel não lê inglês.
 - **Não mexer** em `C:\Users\gabri\fca` (congelado) nem em `C:\Users\gabri\solucao-demo` (só copiar dele).

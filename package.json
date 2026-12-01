@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev -p 3010",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "publicar": "bash scripts/publicar-robos.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
