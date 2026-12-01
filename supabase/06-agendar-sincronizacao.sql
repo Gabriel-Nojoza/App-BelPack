@@ -12,15 +12,15 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 
 -- Se já existir um agendamento com esse nome, troca pelo novo
-select cron.unschedule('demo-sincronizar-clientes')
-where exists (select 1 from cron.job where jobname = 'demo-sincronizar-clientes');
+select cron.unschedule('belpack-sincronizar-clientes')
+where exists (select 1 from cron.job where jobname = 'belpack-sincronizar-clientes');
 
 select cron.schedule(
-  'demo-sincronizar-clientes',
+  'belpack-sincronizar-clientes',
   '*/15 10-23 * * *',
   $$
   select net.http_post(
-    url := 'https://bawubmfgctumajansgpo.supabase.co/functions/v1/sincronizar-clientes',
+    url := 'https://vmknslgcchpaqjtwogyt.supabase.co/functions/v1/sincronizar-clientes',
     headers := '{"Content-Type": "application/json", "Authorization": "Bearer COLE-A-ANON-KEY"}'::jsonb,
     body := '{}'::jsonb,
     timeout_milliseconds := 120000
