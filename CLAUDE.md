@@ -1,7 +1,7 @@
 # BelPack — app BIGO para o cliente BelPack Embalagens
 
-Criado em 2026-11-30. **Iniciado em 2026-11-30** (passos 1 e 3 feitos; no passo 2 falta o id do modelo,
-que no código está como `PREENCHER_ID_BELPACK_COMERCIAL`; passo 4 pendente). Ver NOTAS.md do projeto.
+Criado em 2026-11-30. **Iniciado em 2026-11-30** (passos 1 e 3 feitos; passo 2 feito: modelo 81072f35-ee69-490e-97bc-b0fbf94da787,
+robô SOLUCAO-N8N já é Contribuidor; passo 4 pendente). Ver NOTAS.md do projeto.
 
 ## Plano inicial (quando ele disse "vamos iniciar belpack")
 1. Copiar o app de demonstração `C:\Users\gabri\solucao-demo` para esta pasta
@@ -9,7 +9,7 @@ que no código está como `PREENCHER_ID_BELPACK_COMERCIAL`; passo 4 pendente). V
    Mesmo estilo, mesmas telas, mesmo nome BIGO.
 2. Trocar o Power BI pelo do cliente (print em `referencias\power-bi-workspace.png`):
    - Workspace: **BOT BELPACK MODELO** — id `9be2e484-5b9b-4230-803b-4af37d70db9d`
-   - Modelo semântico (dataset): **BELPACK_COMERCIAL** — o id ainda precisa ser pego
+   - Modelo semântico (dataset): **BELPACK_COMERCIAL** — id `81072f35-ee69-490e-97bc-b0fbf94da787`
      (abrir o modelo no Power BI e copiar da barra de endereço).
    - O robô (service principal) precisa ter acesso a esse workspace.
 3. Trocar o logo da barra do topo (o quadradinho ao lado de "BIGO") pelo logo da BelPack:
