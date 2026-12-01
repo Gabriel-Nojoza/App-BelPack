@@ -18,7 +18,7 @@
 // Sem bibliotecas (só fetch), para colar no editor do Supabase.
 // =====================================================================
 
-const DATASET = "81072f35-ee69-490e-97bc-b0fbf94da787"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
+const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 const CACHE_MINUTOS = 10;
 const VERSAO = 2; // muda quando a conta muda (invalida o cache antigo)
 

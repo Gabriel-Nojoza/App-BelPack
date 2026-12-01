@@ -27,7 +27,7 @@
 // Chamar à mão (força a cópia mesmo sem mudança): POST .../sincronizar-clientes?forcar=1
 // =====================================================================
 
-const DATASET = "81072f35-ee69-490e-97bc-b0fbf94da787"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
+const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 const HORAS_ALERTA = 6; // Power BI parado há mais que isso (das 8h às 19h) -> alerta
 const LOTE = 1000; // linhas gravadas por vez
 const AO_MESMO_TEMPO = 4; // lotes enviados ao banco em paralelo (copiar tudo cabe no tempo do Supabase)

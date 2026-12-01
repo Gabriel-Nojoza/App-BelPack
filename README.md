@@ -8,7 +8,7 @@ Cópia do app de demonstração (`C:\Users\gabri\solucao-demo`, commit 440fc68),
 ligada ao Power BI da BelPack:
 
 - Workspace **BOT BELPACK MODELO** (id `9be2e484-5b9b-4230-803b-4af37d70db9d`).
-- Modelo semântico **BELPACK_COMERCIAL** — id `81072f35-ee69-490e-97bc-b0fbf94da787`. Está no código
+- Modelo semântico **BELPACK_COMERCIAL** — id `72c9f3df-aae9-4773-a715-a021b0a2ab5f`. Está no código
   (em `supabase/functions/*/index.ts`); o segredo `PBI_DATASET_ID` do Supabase tem prioridade sobre ele.
 - O robô do Power BI (SOLUCAO-N8N) precisa estar como **Contribuidor** nesse workspace.
 - Banco: projeto Supabase **próprio da BelPack** (não usar o "Portifolio" da demonstração).
