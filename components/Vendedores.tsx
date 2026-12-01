@@ -41,7 +41,33 @@ type OpcaoEquipe = {
   ja_tem_acesso: { nome: string; ativo: boolean } | null;
 };
 
-type Papel = "vendedor" | "supervisor";
+type Gerente = {
+  id: string;
+  nome: string;
+  codgerente: number;
+  ativo: boolean;
+  email: string | null;
+  ultimo_acesso: string | null;
+};
+
+type Diretor = {
+  id: string;
+  nome: string;
+  ativo: boolean;
+  email: string | null;
+  ultimo_acesso: string | null;
+};
+
+// Gerência do Winthor para escolher ao criar um gerente
+type OpcaoGerencia = {
+  codgerente: number;
+  nome: string;
+  supervisores: number;
+  vendedores: number;
+  ja_tem_acesso: { nome: string; ativo: boolean } | null;
+};
+
+type Papel = "vendedor" | "supervisor" | "gerente" | "diretoria";
 // O que as janelas de senha e as ações da lista precisam saber de um acesso
 type Acesso = { id: string; nome: string; email: string | null; ativo: boolean; papel: Papel };
 
@@ -95,7 +121,19 @@ function emailSupervisor(nome: string, codsupervisor: number): string {
 const O_QUE_FAZ: Record<Papel, string> = {
   vendedor: "Pelo app você vê seus clientes com o saldo disponível e pede crédito ou aumento de limite.",
   supervisor: "Pelo app você acompanha os vendedores da sua equipe e os clientes de cada um, com o saldo e quem está sem comprar.",
+  gerente: "Pelo app você acompanha a meta da sua gerência: curva do ano, equipes, vendedores e fornecedores.",
+  diretoria: "Pelo app você acompanha a empresa toda: meta, curva do ano, gerentes, filiais, equipes, vendedores, fornecedores, lucro e margem.",
 };
+
+// "Mardoni Cesar" + gerência 2 -> "mardoni.ger2@belpack.com"; diretoria: "nome@belpack.com"
+function emailGerente(nome: string, codgerente: number): string {
+  const primeiro = normalizar(nome).split(/\s+/)[0].replace(/[^a-z]/g, "");
+  return primeiro ? `${primeiro}.ger${codgerente}@${MARCA.dominioEmail}` : "";
+}
+function emailDiretoria(nome: string): string {
+  const primeiro = normalizar(nome).split(/\s+/)[0].replace(/[^a-z]/g, "");
+  return primeiro ? `${primeiro}@${MARCA.dominioEmail}` : "";
+}
 
 function mensagemDeAcesso(nome: string, email: string, senha: string, nova = false, papel: Papel = "vendedor"): string {
   const primeiro = nome.split(/\s+/)[0];
@@ -475,6 +513,256 @@ function NovoSupervisor({ onFechar, onCriado }: { onFechar: () => void; onCriado
   );
 }
 
+// ---------------------------------------------------------------- janela: novo gerente
+function NovoGerente({ onFechar, onCriado }: { onFechar: () => void; onCriado: () => void }) {
+  const [gerencias, setGerencias] = useState<OpcaoGerencia[] | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailMexido, setEmailMexido] = useState(false);
+  const [senha, setSenha] = useState(gerarSenha);
+  const [erro, setErro] = useState("");
+  const [criando, setCriando] = useState(false);
+  const [pronto, setPronto] = useState<{ nome: string; mensagem: string } | null>(null);
+
+  useEffect(() => {
+    robo<{ gerencias: OpcaoGerencia[] }>({ acao: "listar_gerentes" })
+      .then((r) => setGerencias(r.gerencias))
+      .catch((e: Error) => {
+        setErro(e.message);
+        setGerencias([]);
+      });
+  }, []);
+
+  const escolhida = gerencias?.find((g) => String(g.codgerente) === codigo) ?? null;
+
+  function escolher(novoCodigo: string) {
+    setCodigo(novoCodigo);
+    const g = gerencias?.find((x) => String(x.codgerente) === novoCodigo);
+    // O nome do gerente vem do Winthor; dá para corrigir no campo
+    if (g) {
+      setNome(g.nome);
+      if (!emailMexido) setEmail(emailGerente(g.nome, g.codgerente));
+    }
+  }
+
+  async function criar() {
+    setErro("");
+    if (!escolhida) return setErro("Escolha a gerência.");
+    if (nome.trim().length < 3) return setErro("Digite o nome do gerente.");
+    setCriando(true);
+    try {
+      const r = await robo<{ nome: string }>({ acao: "criar_gerente", codgerente: escolhida.codgerente, nome, email, senha });
+      setPronto({ nome: r.nome, mensagem: mensagemDeAcesso(r.nome, email.trim().toLowerCase(), senha, false, "gerente") });
+      onCriado();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+    setCriando(false);
+  }
+
+  return (
+    <div className={modal.fundo} onClick={onFechar}>
+      <div className={modal.janela} role="dialog" aria-modal="true" aria-labelledby="titulo-ger" onClick={(e) => e.stopPropagation()}>
+        <div className={modal.topo}>
+          <div>
+            <h2 id="titulo-ger">{pronto ? "Acesso criado" : "Novo gerente"}</h2>
+            <p>{pronto ? `${pronto.nome} já pode entrar no app` : "Ele vai ver a meta da gerência, as equipes e os vendedores (sem lucro e margem)"}</p>
+          </div>
+          <button type="button" className={modal.fechar} aria-label="Fechar" onClick={onFechar}>
+            <X size={20} />
+          </button>
+        </div>
+
+        {pronto ? (
+          <>
+            <p className={styles.sucesso}>
+              <Check size={18} /> Login criado.
+            </p>
+            <p className={styles.dica}>Envie esta mensagem para o gerente (WhatsApp, por exemplo):</p>
+            <MensagemParaCopiar texto={pronto.mensagem} />
+            <button type="button" className={`${modal.enviar} ${styles.concluir}`} onClick={onFechar}>
+              Concluir
+            </button>
+          </>
+        ) : (
+          <>
+            <label htmlFor="gerencia" className={modal.rotulo}>
+              Gerência (do Winthor)
+            </label>
+            <select
+              id="gerencia"
+              className={styles.escolha}
+              value={codigo}
+              disabled={gerencias === null}
+              onChange={(e) => escolher(e.target.value)}
+            >
+              <option value="">{gerencias === null ? "Carregando as gerências..." : "Escolha a gerência"}</option>
+              {(gerencias ?? []).map((g) => (
+                <option key={g.codgerente} value={g.codgerente} disabled={!!g.ja_tem_acesso}>
+                  {g.nome} · {g.supervisores} {g.supervisores === 1 ? "equipe" : "equipes"}
+                  {g.ja_tem_acesso ? ` (já tem: ${g.ja_tem_acesso.nome})` : ""}
+                </option>
+              ))}
+            </select>
+
+            {escolhida && (
+              <div className={styles.achado}>
+                <strong>{escolhida.nome}</strong>
+                <span>
+                  Código {escolhida.codgerente} · {escolhida.supervisores} equipes · {escolhida.vendedores} vendedores com venda nos últimos 6 meses
+                </span>
+              </div>
+            )}
+
+            <label htmlFor="nome-gerente" className={modal.rotulo}>
+              Nome do gerente
+            </label>
+            <input id="nome-gerente" autoComplete="off" value={nome} onChange={(e) => setNome(e.target.value)} />
+
+            <label htmlFor="email-gerente" className={modal.rotulo}>
+              E-mail (é o login dele)
+            </label>
+            <input
+              id="email-gerente"
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailMexido(true);
+              }}
+            />
+            <label htmlFor="senha-gerente" className={modal.rotulo}>
+              Senha
+            </label>
+            <CampoSenha id="senha-gerente" valor={senha} onChange={setSenha} />
+
+            {erro && (
+              <p className={modal.erro} role="alert">
+                {erro}
+              </p>
+            )}
+
+            <div className={modal.botoes}>
+              <button type="button" className={modal.cancelar} onClick={onFechar}>
+                Cancelar
+              </button>
+              <button type="button" className={modal.enviar} onClick={criar} disabled={criando || gerencias === null}>
+                <UserPlus size={18} />
+                {criando ? "Criando..." : "Criar acesso"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- janela: novo acesso da diretoria
+function NovaDiretoria({ onFechar, onCriado }: { onFechar: () => void; onCriado: () => void }) {
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailMexido, setEmailMexido] = useState(false);
+  const [senha, setSenha] = useState(gerarSenha);
+  const [erro, setErro] = useState("");
+  const [criando, setCriando] = useState(false);
+  const [pronto, setPronto] = useState<{ nome: string; mensagem: string } | null>(null);
+
+  async function criar() {
+    setErro("");
+    if (nome.trim().length < 3) return setErro("Digite o nome.");
+    setCriando(true);
+    try {
+      const r = await robo<{ nome: string }>({ acao: "criar_diretoria", nome, email, senha });
+      setPronto({ nome: r.nome, mensagem: mensagemDeAcesso(r.nome, email.trim().toLowerCase(), senha, false, "diretoria") });
+      onCriado();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+    setCriando(false);
+  }
+
+  return (
+    <div className={modal.fundo} onClick={onFechar}>
+      <div className={modal.janela} role="dialog" aria-modal="true" aria-labelledby="titulo-dir" onClick={(e) => e.stopPropagation()}>
+        <div className={modal.topo}>
+          <div>
+            <h2 id="titulo-dir">{pronto ? "Acesso criado" : "Novo acesso da diretoria"}</h2>
+            <p>{pronto ? `${pronto.nome} já pode entrar no app` : "Vê a empresa toda, inclusive lucro e margem"}</p>
+          </div>
+          <button type="button" className={modal.fechar} aria-label="Fechar" onClick={onFechar}>
+            <X size={20} />
+          </button>
+        </div>
+
+        {pronto ? (
+          <>
+            <p className={styles.sucesso}>
+              <Check size={18} /> Login criado.
+            </p>
+            <p className={styles.dica}>Envie esta mensagem (WhatsApp, por exemplo):</p>
+            <MensagemParaCopiar texto={pronto.mensagem} />
+            <button type="button" className={`${modal.enviar} ${styles.concluir}`} onClick={onFechar}>
+              Concluir
+            </button>
+          </>
+        ) : (
+          <>
+            <label htmlFor="nome-diretoria" className={modal.rotulo}>
+              Nome
+            </label>
+            <input
+              id="nome-diretoria"
+              autoComplete="off"
+              placeholder="Ex.: Ana Souza"
+              value={nome}
+              onChange={(e) => {
+                setNome(e.target.value);
+                if (!emailMexido) setEmail(emailDiretoria(e.target.value));
+              }}
+            />
+            <label htmlFor="email-diretoria" className={modal.rotulo}>
+              E-mail (é o login)
+            </label>
+            <input
+              id="email-diretoria"
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailMexido(true);
+              }}
+            />
+            <label htmlFor="senha-diretoria" className={modal.rotulo}>
+              Senha
+            </label>
+            <CampoSenha id="senha-diretoria" valor={senha} onChange={setSenha} />
+
+            {erro && (
+              <p className={modal.erro} role="alert">
+                {erro}
+              </p>
+            )}
+
+            <div className={modal.botoes}>
+              <button type="button" className={modal.cancelar} onClick={onFechar}>
+                Cancelar
+              </button>
+              <button type="button" className={modal.enviar} onClick={criar} disabled={criando}>
+                <UserPlus size={18} />
+                {criando ? "Criando..." : "Criar acesso"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- janela: nova senha
 function NovaSenha({ acesso, onFechar }: { acesso: Acesso; onFechar: () => void }) {
   const [senha, setSenha] = useState(gerarSenha);
@@ -597,6 +885,8 @@ export default function Vendedores() {
   const mostrarAviso = useAviso();
   const [vendedores, setVendedores] = useState<Vendedor[]>([]);
   const [supervisores, setSupervisores] = useState<Supervisor[]>([]);
+  const [gerentes, setGerentes] = useState<Gerente[]>([]);
+  const [diretoria, setDiretoria] = useState<Diretor[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [criando, setCriando] = useState<"" | Papel>("");
@@ -605,9 +895,11 @@ export default function Vendedores() {
 
   const carregar = useCallback(async () => {
     try {
-      const r = await robo<{ vendedores: Vendedor[]; supervisores?: Supervisor[] }>({ acao: "listar" });
+      const r = await robo<{ vendedores: Vendedor[]; supervisores?: Supervisor[]; gerentes?: Gerente[]; diretoria?: Diretor[] }>({ acao: "listar" });
       setVendedores(r.vendedores);
       setSupervisores(r.supervisores ?? []);
+      setGerentes(r.gerentes ?? []);
+      setDiretoria(r.diretoria ?? []);
       setErro("");
     } catch (e) {
       setErro((e as Error).message);
@@ -634,6 +926,9 @@ export default function Vendedores() {
 
   const ativos = vendedores.filter((v) => v.ativo).length;
   const supAtivos = supervisores.filter((s) => s.ativo).length;
+  const gerAtivos = gerentes.filter((g) => g.ativo).length;
+  const dirAtivos = diretoria.filter((d) => d.ativo).length;
+  const conta = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
   return (
     <section>
@@ -643,7 +938,7 @@ export default function Vendedores() {
           <p>
             {carregando
               ? "Carregando..."
-              : `${ativos} ${ativos === 1 ? "vendedor" : "vendedores"} e ${supAtivos} ${supAtivos === 1 ? "supervisor" : "supervisores"} com acesso ativo`}
+              : `Com acesso ativo: ${conta(dirAtivos, "na diretoria", "na diretoria")}, ${conta(gerAtivos, "gerente", "gerentes")}, ${conta(supAtivos, "supervisor", "supervisores")} e ${conta(ativos, "vendedor", "vendedores")}`}
           </p>
         </div>
         <button type="button" className={styles.novo} onClick={() => setCriando("vendedor")}>
@@ -658,6 +953,56 @@ export default function Vendedores() {
         <p className={tela.erroCarregar}>{erro}</p>
       ) : (
         <>
+          {/* Diretoria */}
+          <div className={styles.secao}>
+            <h2>Diretoria</h2>
+            <button type="button" className={styles.acao} onClick={() => setCriando("diretoria")}>
+              <UserPlus size={16} />
+              Novo acesso
+            </button>
+          </div>
+          {diretoria.length === 0 ? (
+            <p className={styles.semNinguem}>Ninguém da diretoria ainda. A diretoria vê a empresa toda, com lucro e margem.</p>
+          ) : (
+            <ul className={styles.lista}>
+              {diretoria.map((d) => (
+                <LinhaAcesso
+                  key={d.id}
+                  acesso={{ ...d, papel: "diretoria" }}
+                  detalhe="Diretoria · empresa toda, com lucro e margem"
+                  mudando={mudando === d.id}
+                  onNovaSenha={() => setTrocandoSenha({ ...d, papel: "diretoria" })}
+                  onAlternar={() => alternarAtivo({ ...d, papel: "diretoria" })}
+                />
+              ))}
+            </ul>
+          )}
+
+          {/* Gerentes */}
+          <div className={styles.secao}>
+            <h2>Gerentes</h2>
+            <button type="button" className={styles.acao} onClick={() => setCriando("gerente")}>
+              <UserPlus size={16} />
+              Novo gerente
+            </button>
+          </div>
+          {gerentes.length === 0 ? (
+            <p className={styles.semNinguem}>Nenhum gerente ainda. O gerente vê a meta da gerência, as equipes e os vendedores, sem lucro e margem.</p>
+          ) : (
+            <ul className={styles.lista}>
+              {gerentes.map((g) => (
+                <LinhaAcesso
+                  key={g.id}
+                  acesso={{ ...g, papel: "gerente" }}
+                  detalhe={`Gerência ${g.codgerente} · sem lucro e margem`}
+                  mudando={mudando === g.id}
+                  onNovaSenha={() => setTrocandoSenha({ ...g, papel: "gerente" })}
+                  onAlternar={() => alternarAtivo({ ...g, papel: "gerente" })}
+                />
+              ))}
+            </ul>
+          )}
+
           {/* Supervisores */}
           <div className={styles.secao}>
             <h2>Supervisores</h2>
@@ -714,6 +1059,8 @@ export default function Vendedores() {
 
       {criando === "vendedor" && <NovoVendedor onFechar={() => setCriando("")} onCriado={carregar} />}
       {criando === "supervisor" && <NovoSupervisor onFechar={() => setCriando("")} onCriado={carregar} />}
+      {criando === "gerente" && <NovoGerente onFechar={() => setCriando("")} onCriado={carregar} />}
+      {criando === "diretoria" && <NovaDiretoria onFechar={() => setCriando("")} onCriado={carregar} />}
       {trocandoSenha && <NovaSenha acesso={trocandoSenha} onFechar={() => setTrocandoSenha(null)} />}
 
       <p className={styles.rodape}>

@@ -7,13 +7,16 @@
 // Antes de qualquer coisa, confere se quem chamou é uma APROVADORA ativa.
 //
 // Ações (POST com JSON { acao, ... }):
-//   listar                          -> vendedores e supervisores com e-mail e último acesso
+//   listar                          -> diretoria, gerentes, supervisores e vendedores com e-mail e último acesso
 //   buscar_rca  { codusur }         -> nome do vendedor e nº de clientes no Power BI
 //   criar       { codusur, email, senha } -> cria o login + perfil e copia os clientes
 //   listar_equipes                  -> equipes do Winthor (Power BI) com nº de vendedores
 //   criar_supervisor { codsupervisor, nome, email, senha } -> login + perfil de supervisor
-//   ativar      { id, ativo }       -> desativa / reativa o acesso (vendedor ou supervisor)
-//   nova_senha  { id, senha }       -> troca a senha (vendedor ou supervisor)
+//   listar_gerentes                 -> gerências do Winthor (Power BI) que venderam nos últimos 180 dias
+//   criar_gerente { codgerente, nome, email, senha } -> login + perfil de gerente (sem lucro e margem)
+//   criar_diretoria { nome, email, senha }           -> login + perfil da diretoria (empresa toda, com margem)
+//   ativar      { id, ativo }       -> desativa / reativa o acesso (vendedor, supervisor, gerente ou diretoria)
+//   nova_senha  { id, senha }       -> troca a senha (vendedor, supervisor, gerente ou diretoria)
 //
 // Sem bibliotecas (só fetch), para colar no editor do Supabase.
 // Usa os mesmos segredos do robô sincronizar-clientes (PBI_*).
@@ -211,9 +214,9 @@ function validarEquipe(valor) {
   if (!Number.isInteger(n) || n <= 0 || n >= 9999) throw new ErroDoUsuario("Escolha a equipe.");
   return n;
 }
-function validarNome(valor) {
+function validarNome(valor, quem = "supervisor") {
   const nome = String(valor ?? "").trim().replace(/\s+/g, " ");
-  if (nome.length < 3) throw new ErroDoUsuario("Digite o nome do supervisor.");
+  if (nome.length < 3) throw new ErroDoUsuario(`Digite o nome do ${quem}.`);
   if (nome.length > 80) throw new ErroDoUsuario("Nome comprido demais.");
   return nome;
 }
@@ -232,7 +235,7 @@ async function listar(env, http) {
   const perfis = await banco(
     env,
     http,
-    "bigo_perfis?select=*&papel=in.(vendedor,supervisor)&order=nome",
+    "bigo_perfis?select=*&papel=in.(vendedor,supervisor,gerente,diretoria)&order=nome",
   );
   const usuarios = await chamar(env, http, "/auth/v1/admin/users?page=1&per_page=1000");
   if (!usuarios.ok) throw new Error(`Não consegui ler os logins (${usuarios.status}).`);
@@ -240,6 +243,8 @@ async function listar(env, http) {
 
   const vendedores = [];
   const supervisores = [];
+  const gerentes = [];
+  const diretoria = [];
   const temSupervisor = perfis.some((p) => p.papel === "supervisor");
   const equipes = temSupervisor ? await banco(env, http, "bigo_equipes?select=codsupervisor,nome") : [];
   const nomeDaEquipe = new Map(equipes.map((e) => [e.codsupervisor, e.nome]));
@@ -254,7 +259,11 @@ async function listar(env, http) {
       ultimo_acesso: u?.last_sign_in_at ?? null,
       criado_em: p.criado_em,
     };
-    if (p.papel === "vendedor") {
+    if (p.papel === "diretoria") {
+      diretoria.push(comum);
+    } else if (p.papel === "gerente") {
+      gerentes.push({ ...comum, codgerente: p.codgerente });
+    } else if (p.papel === "vendedor") {
       vendedores.push({ ...comum, codusur: p.codusur, clientes: await contar(env, http, `bigo_clientes?select=codcli&codusur=eq.${p.codusur}`) });
     } else {
       supervisores.push({
@@ -265,7 +274,7 @@ async function listar(env, http) {
       });
     }
   }
-  return { vendedores, supervisores };
+  return { vendedores, supervisores, gerentes, diretoria };
 }
 
 // Equipes do Winthor, com quantos vendedores ativos e clientes cada uma tem
@@ -361,8 +370,71 @@ async function criarSupervisor(env, http, corpo) {
   return { id, nome, codsupervisor, equipe: nomeBonito(equipe.nome), email, copia };
 }
 
-// Cria o login + o perfil e chama o robô de cópia. Usado para vendedor e supervisor.
-async function criarLogin(env, http, { email, senha, perfil }) {
+// Gerências do Winthor que venderam nos últimos 180 dias (PEDIDOS[CODGERENTE]), com o nome do gerente,
+// quantas equipes e vendedores cada uma tem, e se já tem acesso no app
+async function listarGerentes(env, http) {
+  const linhas = await powerBi(
+    env,
+    http,
+    `EVALUATE SUMMARIZECOLUMNS(PEDIDOS[CODGERENTE],
+      FILTER(ALL(PEDIDOS[DATA]), PEDIDOS[DATA] >= TODAY() - 180),
+      "supervisores", DISTINCTCOUNT(PEDIDOS[CODSUPERVISOR]),
+      "vendedores", DISTINCTCOUNT(PEDIDOS[CODUSUR]),
+      "nome", VAR g = SELECTEDVALUE(PEDIDOS[CODGERENTE]) RETURN CALCULATE(MAX(Gerente[NOMEGERENTE]), REMOVEFILTERS(), Gerente[CODGERENTE] = g))`,
+  );
+  const jaTem = await banco(env, http, "bigo_perfis?select=codgerente,nome,ativo&papel=eq.gerente");
+  const acessoDa = new Map(jaTem.map((p) => [p.codgerente, { nome: p.nome, ativo: p.ativo }]));
+  const gerencias = linhas
+    .map((l) => ({
+      codgerente: Number(l.CODGERENTE),
+      nome: nomeBonito(l.nome ?? "") || `Gerência ${l.CODGERENTE}`,
+      supervisores: Number(l.supervisores ?? 0),
+      vendedores: Number(l.vendedores ?? 0),
+    }))
+    .filter((g) => Number.isInteger(g.codgerente) && g.codgerente > 0)
+    .map((g) => ({ ...g, ja_tem_acesso: acessoDa.get(g.codgerente) ?? null }))
+    .sort((a, b) => b.vendedores - a.vendedores);
+  return { gerencias };
+}
+
+async function criarGerente(env, http, corpo) {
+  const codgerente = Number(corpo.codgerente);
+  if (!Number.isInteger(codgerente) || codgerente <= 0 || codgerente >= 100000) throw new ErroDoUsuario("Escolha a gerência.");
+  const nome = nomeBonito(validarNome(corpo.nome, "gerente"));
+  const email = validarEmail(corpo.email);
+  const senha = validarSenha(corpo.senha);
+  const [jaTem] = await banco(env, http, `bigo_perfis?select=id,nome,ativo&codgerente=eq.${codgerente}&papel=eq.gerente`);
+  if (jaTem) {
+    throw new ErroDoUsuario(
+      jaTem.ativo
+        ? `Esta gerência já tem acesso (${jaTem.nome}). Use "Nova senha" na lista.`
+        : `Esta gerência já teve acesso (${jaTem.nome}) e está desativado. Use "Reativar" na lista.`,
+    );
+  }
+  const { id } = await criarLogin(env, http, {
+    email,
+    senha,
+    perfil: { nome, papel: "gerente", codusur: null, codgerente, ativo: true },
+    copiar: false, // o gerente não tem carteira: as telas dele vêm do Power BI na hora
+  });
+  return { id, nome, codgerente, email };
+}
+
+async function criarDiretoria(env, http, corpo) {
+  const nome = nomeBonito(validarNome(corpo.nome, "diretor(a)"));
+  const email = validarEmail(corpo.email);
+  const senha = validarSenha(corpo.senha);
+  const { id } = await criarLogin(env, http, {
+    email,
+    senha,
+    perfil: { nome, papel: "diretoria", codusur: null, ativo: true },
+    copiar: false, // a diretoria vê a empresa toda direto do Power BI
+  });
+  return { id, nome, email };
+}
+
+// Cria o login + o perfil e (vendedor e supervisor) chama o robô de cópia dos clientes.
+async function criarLogin(env, http, { email, senha, perfil, copiar = true }) {
   // 1) Cria o login (já confirmado: não precisa clicar em e-mail nenhum)
   const novo = await chamar(env, http, "/auth/v1/admin/users", {
     method: "POST",
@@ -390,6 +462,7 @@ async function criarLogin(env, http, { email, senha, perfil }) {
 
   // 3) Chama o robô de cópia na hora, para os clientes aparecerem já
   let copia = null;
+  if (!copiar) return { id, copia };
   const chave = env.SUPABASE_ANON_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY;
   try {
     const r = await http(`${env.SUPABASE_URL}/functions/v1/sincronizar-clientes`, {
@@ -404,10 +477,10 @@ async function criarLogin(env, http, { email, senha, perfil }) {
   return { id, copia };
 }
 
-// A aprovadora só mexe em acessos de vendedor e de supervisor (nunca de outra aprovadora)
+// A aprovadora mexe em acessos de vendedor, supervisor, gerente e diretoria (nunca de outra aprovadora)
 async function perfilGerenciavel(env, http, id) {
   const [perfil] = await banco(env, http, `bigo_perfis?select=papel&id=eq.${id}`);
-  if (!perfil || !["vendedor", "supervisor"].includes(perfil.papel)) throw new ErroDoUsuario("Acesso não encontrado.");
+  if (!perfil || !["vendedor", "supervisor", "gerente", "diretoria"].includes(perfil.papel)) throw new ErroDoUsuario("Acesso não encontrado.");
   return perfil;
 }
 
@@ -451,6 +524,9 @@ export async function gerenciar(envOriginal, { http = fetch, authorization, corp
     else if (acao === "criar") resultado = await criar(env, http, corpo);
     else if (acao === "listar_equipes") resultado = await listarEquipes(env, http);
     else if (acao === "criar_supervisor") resultado = await criarSupervisor(env, http, corpo);
+    else if (acao === "listar_gerentes") resultado = await listarGerentes(env, http);
+    else if (acao === "criar_gerente") resultado = await criarGerente(env, http, corpo);
+    else if (acao === "criar_diretoria") resultado = await criarDiretoria(env, http, corpo);
     else if (acao === "ativar") resultado = await ativar(env, http, corpo, quem);
     else if (acao === "nova_senha") resultado = await novaSenha(env, http, corpo);
     else throw new ErroDoUsuario("Ação desconhecida.");
