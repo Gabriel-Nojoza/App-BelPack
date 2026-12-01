@@ -16,7 +16,8 @@
 // POST { acao: "empresa" | "ano" | "gerentes" | "filiais" | "supervisores" | "vendedores", filtros }
 //   codusur: o supervisor vendo as telas de um vendedor da equipe.
 //
-// Quem pode: vendedor (só ele) e supervisor (só a equipe dele). Confere o login a cada chamada.
+// Quem pode: vendedor (só ele), supervisor (só a equipe dele), gerente (as equipes da gerência, sem margem)
+// e diretoria (a empresa toda). Confere o login a cada chamada.
 // Publicar com "Verify JWT" DESLIGADO (o robô confere o login sozinho, como o gerenciar-vendedores).
 // Segredos: os mesmos do sincronizar-clientes (PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET, PBI_DATASET_ID).
 // Precisa do supabase/13-ritmo-bi.sql (tabela do cache).
@@ -86,6 +87,10 @@ async function quemChamou(env, http, authorization) {
   if (!perfil || !perfil.ativo) throw new ErroDoUsuario("Acesso não encontrado.");
   // Diretoria: a empresa toda (rcas = null = sem filtro de vendedor) e vê lucro e margem
   if (perfil.papel === "diretoria") return { papel: "diretoria", rcas: null, margem: true };
+  // Gerente: as telas da diretoria, só com os vendedores das equipes da gerência dele e sem lucro e margem
+  if (perfil.papel === "gerente" && Number.isInteger(perfil.codgerente)) {
+    return { papel: "gerente", rcas: await vendedoresDaGerencia(env, http, perfil.codgerente), margem: false };
+  }
   if (perfil.papel === "vendedor" && Number.isInteger(perfil.codusur)) {
     const rcas = await banco(env, http, `bigo_rcas?select=codusur,nome&codusur=eq.${perfil.codusur}`);
     return { papel: "vendedor", rcas: rcas.length ? rcas : [{ codusur: perfil.codusur, nome: "" }] };
@@ -95,6 +100,15 @@ async function quemChamou(env, http, authorization) {
     return { papel: "supervisor", rcas };
   }
   throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
+}
+
+// Vendedores da gerência = os das equipes (supervisores) que venderam pela gerência nos últimos 120 dias
+// (PEDIDOS[CODGERENTE] do Winthor), com a equipe de cada vendedor como está no app (bigo_rcas).
+async function vendedoresDaGerencia(env, http, codgerente) {
+  const linhas = await powerBi(env, http, `EVALUATE CALCULATETABLE(VALUES(PEDIDOS[CODSUPERVISOR]), PEDIDOS[CODGERENTE] = ${codgerente}, PEDIDOS[DATA] >= TODAY() - 120)`);
+  const equipes = [...new Set(linhas.map((l) => Number(l.CODSUPERVISOR)).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!equipes.length) throw new ErroDoUsuario("Nenhuma equipe encontrada para a sua gerência no Power BI.");
+  return banco(env, http, `bigo_rcas?select=codusur,nome&codsupervisor=in.(${equipes.join(",")})&order=codusur`);
 }
 
 // ---------------------------------------------------------------- Power BI
@@ -1197,9 +1211,10 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
 
     const quem = await quemChamou(env, http, authorization);
     const todos = quem.rcas === null; // diretoria: a empresa toda
-    // Telas da diretoria só para a diretoria; telas que dependem da carteira, só para vendedor e supervisor
-    if (DIRETORIA.includes(acao) && !todos) throw new ErroDoUsuario("Esta tela é da diretoria.");
-    if (todos && !["opcoes", "fornecedores", "raiox", ...DIRETORIA].includes(acao)) throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
+    const executivo = todos || quem.papel === "gerente"; // diretoria e gerente usam as mesmas telas
+    // Telas da diretoria só para diretoria e gerente; telas que dependem da carteira, só para vendedor e supervisor
+    if (DIRETORIA.includes(acao) && !executivo) throw new ErroDoUsuario("Esta tela é da diretoria.");
+    if (executivo && !["opcoes", "fornecedores", "raiox", ...DIRETORIA].includes(acao)) throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
     let rcas = todos ? null : quem.rcas.map((r) => r.codusur).filter(Number.isInteger);
     const nomes = new Map((quem.rcas ?? []).map((r) => [r.codusur, r.nome]));
     // Supervisor olhando as telas de um vendedor: só se ele for da equipe (a diretoria pode ver qualquer um)

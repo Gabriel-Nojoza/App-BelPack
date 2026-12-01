@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Layers, Package, Receipt, UserCog, Users } from "lucide-react";
+import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Layers, Package, Receipt, User, UserCog, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { esquecerFiltros } from "@/lib/ritmo";
 import BarraTopo, { type ItemMenu } from "@/components/BarraTopo";
@@ -23,15 +23,16 @@ import styles from "./inicio.module.css";
 
 type Perfil = {
   nome: string;
-  papel: "vendedor" | "aprovador" | "supervisor" | "diretoria";
+  papel: "vendedor" | "aprovador" | "supervisor" | "diretoria" | "gerente";
   codusur: number | null;
   codsupervisor?: number | null;
 };
 
 // Primeira tela de cada tipo de acesso
-const ABA_INICIAL: Record<Perfil["papel"], string> = { vendedor: "inicio", aprovador: "fila", supervisor: "inicio", diretoria: "inicio" };
+const ABA_INICIAL: Record<Perfil["papel"], string> = { vendedor: "inicio", aprovador: "fila", supervisor: "inicio", diretoria: "inicio", gerente: "inicio" };
 
 const ABAS_DIRETORIA: AbaDiretoria[] = ["inicio", "ano", "gerentes", "filiais", "supervisores", "vendedores", "fornecedores"];
+const ABAS_GERENTE: AbaDiretoria[] = ["inicio", "ano", "supervisores", "vendedores", "fornecedores"];
 
 const ABAS_SUPERVISOR: AbaSupervisor[] = ["inicio", "equipe", "clientes", "pedidos", "titulos", "fornecedores"];
 
@@ -122,6 +123,7 @@ export default function Inicio() {
   const ehVendedor = perfil.papel === "vendedor";
   const ehSupervisor = perfil.papel === "supervisor";
   const ehDiretoria = perfil.papel === "diretoria";
+  const ehGerente = perfil.papel === "gerente"; // as telas da diretoria, só da gerência dele e sem margem
 
   // Tocar num item do menu sempre abre a tela "do começo": tira o "?lista=..." do
   // endereço e recria a carteira (sem isso, tocar em "Clientes" dentro de uma lista
@@ -159,7 +161,16 @@ export default function Inicio() {
 
   // Menu do vendedor igual ao desenho: Início · Meta · Clientes · Pedidos · Títulos
   // (o pedido de crédito fica no cartão "Pedir crédito / limite" da Capa)
-  const itens: ItemMenu[] = ehDiretoria
+  const itens: ItemMenu[] = ehGerente
+    ? [
+        // Menu do gerente igual ao desenho: Início · Ano · Equipe · Vendedores · Fornecedores
+        { id: "inicio", rotulo: "Início", icone: Home },
+        { id: "ano", rotulo: "Ano", icone: BarChart3 },
+        { id: "supervisores", rotulo: "Equipe", icone: Users },
+        { id: "vendedores", rotulo: "Vendedores", icone: User },
+        { id: "fornecedores", rotulo: "Fornec.", icone: Package },
+      ]
+    : ehDiretoria
     ? [
         // Menu da diretoria igual ao desenho: Início · Ano · Gerentes · Equipe · Fornecedores
         // (Filiais e Vendedores abrem pelos cartões da Capa)
@@ -193,7 +204,9 @@ export default function Inicio() {
           { id: "vendedores", rotulo: "Acessos", icone: UserCog },
         ];
 
-  const descricao = ehDiretoria
+  const descricao = ehGerente
+    ? "Gerente"
+    : ehDiretoria
     ? "Diretoria"
     : ehVendedor
     ? `Vendedor · RCA ${perfil.codusur}`
@@ -213,8 +226,14 @@ export default function Inicio() {
       />
 
       <main className={styles.conteudo}>
-        {ehDiretoria ? (
-          <Diretoria aba={ABAS_DIRETORIA.includes(aba as AbaDiretoria) ? (aba as AbaDiretoria) : "inicio"} toques={toques} nome={perfil.nome} onAba={irPara} />
+        {ehDiretoria || ehGerente ? (
+          <Diretoria
+            aba={(ehGerente ? ABAS_GERENTE : ABAS_DIRETORIA).includes(aba as AbaDiretoria) ? (aba as AbaDiretoria) : "inicio"}
+            toques={toques}
+            nome={perfil.nome}
+            onAba={irPara}
+            gerente={ehGerente}
+          />
         ) : ehSupervisor ? (
           <Supervisor aba={ABAS_SUPERVISOR.includes(aba as AbaSupervisor) ? (aba as AbaSupervisor) : "inicio"} toques={toques} nome={perfil.nome} onAba={irPara} />
         ) : ehVendedor && ficha !== null ? (

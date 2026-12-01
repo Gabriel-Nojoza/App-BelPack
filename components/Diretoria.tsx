@@ -1,6 +1,8 @@
 "use client";
 
 // Telas da DIRETORIA (desenho "BI GO · Telas da diretoria"): a empresa toda, com lucro e margem.
+// GERENTE (desenho "BI GO · Telas do gerente"): as mesmas telas, só da gerência dele e sem lucro e margem
+// (o robô já manda só os vendedores da gerência e não manda o custo).
 // Início · Ano (curva do ano) · Gerentes · Filiais · Supervisores · Vendedores · Fornecedores.
 // Tudo vem do Power BI na hora (robô ritmo-bi) e os filtros do logo (tipo de venda, período,
 // filial) valem em todas as telas da diretoria.
@@ -53,13 +55,14 @@ const umMesAntesIso = (iso: string) => {
 };
 const mesAno = (iso: string) => `${nomeMes(iso)}/${iso.slice(2, 4)}`;
 
-type Props = { aba: AbaDiretoria; toques: number; nome: string; onAba: (aba: AbaDiretoria) => void };
+type Props = { aba: AbaDiretoria; toques: number; nome: string; onAba: (aba: AbaDiretoria) => void; gerente?: boolean };
 
-export default function Diretoria({ aba, toques, nome, onAba }: Props) {
-  if (aba === "ano") return <TelaAno key={toques} />;
-  if (aba === "gerentes" || aba === "filiais" || aba === "supervisores" || aba === "vendedores") return <TelaRanking key={`${aba}-${toques}`} dim={aba} />;
-  if (aba === "fornecedores") return <TelaFornecedores key={toques} diretoria quem="Diretoria · empresa toda" />;
-  return <CapaDiretoria key={toques} nome={nome} onAba={onAba} />;
+export default function Diretoria({ aba, toques, nome, onAba, gerente = false }: Props) {
+  const quem = gerente ? "Gerência" : "Diretoria";
+  if (aba === "ano") return <TelaAno key={toques} quem={quem} />;
+  if (aba === "gerentes" || aba === "filiais" || aba === "supervisores" || aba === "vendedores") return <TelaRanking key={`${aba}-${toques}`} dim={aba} quem={quem} />;
+  if (aba === "fornecedores") return <TelaFornecedores key={toques} diretoria quem={gerente ? `Gerência · ${primeiroNome(nome)}` : "Diretoria · empresa toda"} />;
+  return <CapaDiretoria key={toques} nome={nome} onAba={onAba} gerente={gerente} />;
 }
 
 // ---------------------------------------------------------------- moldura comum (cabeçalho, filtros, erro, carregando)
@@ -129,12 +132,12 @@ function Moldura<T extends ComPeriodo>({
 }
 
 // ---------------------------------------------------------------- Início
-function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretoria) => void }) {
+function CapaDiretoria({ nome, onAba, gerente }: { nome: string; onAba: (aba: AbaDiretoria) => void; gerente: boolean }) {
   const u = useRitmo<Empresa>(TELA, undefined, undefined, "empresa");
   const filial = u.filtros.filial ? `Filial ${u.filtros.filial.padStart(2, "0")}` : "Todas as filiais";
 
   return (
-    <Moldura titulo="Diretoria" quem={`Diretoria comercial · ${primeiroNome(nome)}`} u={u} alturas={[46, 360, 90, 200]}>
+    <Moldura titulo={gerente ? `Olá, ${primeiroNome(nome)}` : "Diretoria"} quem={gerente ? "Gerente comercial" : `Diretoria comercial · ${primeiroNome(nome)}`} u={u} alturas={[46, 360, 90, 200]}>
       {(e) => {
         const t = e.total;
         const p = e.periodo;
@@ -147,11 +150,15 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
         const anoC = crescimento(t.ano, t.ano1);
         const ant = mesAno(e.comparar.ini1);
         const mesAntNome = MESES[(Number(p.ini.slice(5, 7)) + 10) % 12];
-        // Os 15 indicadores do desenho, na mesma ordem
+        // Os 15 indicadores do desenho, na mesma ordem (o gerente não vê lucro e margem: 12)
         const indicadores: [string, string][] = [
-          ["Lucro", t.lucro === null ? "–" : curto(t.lucro)],
-          ["Margem", t.margem === null ? "–" : porcento(t.margem)],
-          [`Margem ${ant}`, t.margem1 === null ? "–" : porcento(t.margem1)],
+          ...(gerente
+            ? []
+            : ([
+                ["Lucro", t.lucro === null ? "–" : curto(t.lucro)],
+                ["Margem", t.margem === null ? "–" : porcento(t.margem)],
+                [`Margem ${ant}`, t.margem1 === null ? "–" : porcento(t.margem1)],
+              ] as [string, string][])),
           ["Ped. enviados", curto(t.valor)],
           ["Faturado", curto(t.fat)],
           ["Em aberto", curto(t.aberto)],
@@ -170,7 +177,8 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
             <div className={r.azul}>
               <div className={r.azulTopo}>
                 <span>
-                  Meta de {mesLongo(p.ini)} · {filial} · {plural(t.gerentes, "gerente", "gerentes")} · {plural(t.vendedores, "vendedor", "vendedores")}
+                  Meta de {mesLongo(p.ini)} · {filial} · {gerente ? plural(t.supervisores, "supervisor", "supervisores") : plural(t.gerentes, "gerente", "gerentes")} ·{" "}
+                  {plural(t.vendedores, "vendedor", "vendedores")}
                 </span>
                 <span className={r.pilula}>Base: faturado + aberto</span>
               </div>
@@ -233,7 +241,7 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
               <b>Leitura</b>{" "}
               {temMeta ? (
                 <>
-                  A empresa está em <b>{porcento(t.pct ?? 0)}</b> da meta
+                  {gerente ? "A gerência" : "A empresa"} está em <b>{porcento(t.pct ?? 0)}</b> da meta
                   {pctTend !== null && p.diasRestantes > 0 ? (
                     <>
                       {" "}
@@ -301,9 +309,12 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
                   ["filiais", "Filiais", `${plural(t.filiais, "filial", "filiais")} com venda`, <Building2 key="f" size={20} />],
                   ["supervisores", "Supervisores", `${inteiro(t.supervisores)} na lista`, <Users key="s" size={20} />],
                   ["vendedores", "Vendedores", `${inteiro(t.vendedores)} com venda`, <User key="v" size={20} />],
-                  ["fornecedores", "Fornecedores", "venda e margem", <Package key="p" size={20} />],
+                  ["fornecedores", "Fornecedores", gerente ? "venda e raio-x" : "venda e margem", <Package key="p" size={20} />],
                 ] as [AbaDiretoria, string, string, ReactNode][]
-              ).map(([id, titulo, texto, icone]) => (
+              )
+                // Gerente: sem os cartões de gerentes e filiais (desenho do gerente)
+                .filter(([id]) => !gerente || (id !== "gerentes" && id !== "filiais"))
+                .map(([id, titulo, texto, icone]) => (
                 <button key={id} type="button" className={s.cartao} onClick={() => onAba(id)}>
                   <span className={s.icone} style={{ background: "#e7edfc", color: "#1d4ed8" }}>
                     {icone}
@@ -321,10 +332,10 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
 }
 
 // ---------------------------------------------------------------- Curva do ano
-function TelaAno() {
+function TelaAno({ quem }: { quem: string }) {
   const u = useRitmo<AnoDiretoria>(TELA, undefined, undefined, "ano");
   return (
-    <Moldura titulo="Curva do ano" quem="Diretoria · pedidos enviados" u={u} alturas={[46, 70, 90, 240, 300]} rotuloPeriodo={(a) => `Ano ${a.ano}`}>
+    <Moldura titulo="Curva do ano" quem={`${quem} · pedidos enviados`} u={u} alturas={[46, 70, 90, 240, 300]} rotuloPeriodo={(a) => `Ano ${a.ano}`}>
       {(a) => {
         const comValor = a.meses.filter((m) => m.valor !== null && m.valor > 0);
         const fechados = comValor.filter((m) => !m.aberto);
@@ -557,11 +568,11 @@ const TEXTOS: Record<Dim, { titulo: string; um: string; varios: string }> = {
   vendedores: { titulo: "Meta por vendedor", um: "vendedor", varios: "vendedores" },
 };
 
-function TelaRanking({ dim }: { dim: Dim }) {
+function TelaRanking({ dim, quem }: { dim: Dim; quem: string }) {
   const u = useRitmo<Ranking>(TELA, undefined, undefined, dim);
   const tx = TEXTOS[dim];
   return (
-    <Moldura titulo={tx.titulo} quem="Diretoria · M = meta · T = tendência" u={u} alturas={[46, 80, 90, 400]}>
+    <Moldura titulo={tx.titulo} quem={`${quem} · M = meta · T = tendência`} u={u} alturas={[46, 80, 90, 400]}>
       {(rk) => <ConteudoRanking rk={rk} dim={dim} />}
     </Moldura>
   );
