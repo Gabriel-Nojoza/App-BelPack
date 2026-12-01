@@ -28,5 +28,5 @@ export const MARCA: Marca = {
   descricao: "App de vendas do Power BI: meta, clientes, títulos, pedidos e crédito.",
   dicaLogin: "Use o e-mail e a senha que você recebeu.",
   exemploEmail: "seuemail@empresa.com.br",
-  dominioEmail: "demo.solucaointeligente.com",
+  dominioEmail: "belpack.com",
 };
