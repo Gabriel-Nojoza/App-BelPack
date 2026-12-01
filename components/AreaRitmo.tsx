@@ -150,8 +150,8 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
   );
 }
 
-// Anel do % com a marca branca do ritmo de hoje
-function Anel({ pct, ritmo }: { pct: number; ritmo: number }) {
+// Anel do % com a marca branca do ritmo de hoje (a diretoria também usa)
+export function Anel({ pct, ritmo }: { pct: number; ritmo: number }) {
   const raio = 46;
   const volta = 2 * Math.PI * raio;
   const cheio = (Math.min(100, Math.max(0, pct)) / 100) * volta;

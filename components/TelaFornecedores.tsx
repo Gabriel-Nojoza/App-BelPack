@@ -83,12 +83,13 @@ type Props = {
   supervisor?: boolean; // supervisor: a equipe toda, com o filtro de vendedor
   equipe?: Escolha[];
   quem: string; // "Carlos Bastos Garcia" / "Equipe da Sandra"
+  diretoria?: boolean; // a empresa toda, com a margem de cada fornecedor
 };
 
-export default function TelaFornecedores({ codusur, supervisor = false, equipe = [], quem }: Props) {
-  // Mesma memória de filtros da Meta (vendedor) ou da Equipe (supervisor): o período escolhido vale nas duas
-  const tela = supervisor ? "equipe" : codusur === undefined ? "meta" : `meta-${codusur}`;
-  const grupos = supervisor ? GRUPOS_TELA.fornecedoresEquipe : GRUPOS_TELA.fornecedores;
+export default function TelaFornecedores({ codusur, supervisor = false, equipe = [], quem, diretoria = false }: Props) {
+  // Mesma memória de filtros da Meta (vendedor), da Equipe (supervisor) ou da Diretoria: o período escolhido vale em todas
+  const tela = diretoria ? "diretoria" : supervisor ? "equipe" : codusur === undefined ? "meta" : `meta-${codusur}`;
+  const grupos = diretoria ? GRUPOS_TELA.diretoria : supervisor ? GRUPOS_TELA.fornecedoresEquipe : GRUPOS_TELA.fornecedores;
   const { filtros, aplicar, dados, erro, carregando, painel, abrir, fechar, opcoes, erroOpcoes, tentarDeNovo } = useRitmo<Fornecedores>(
     tela,
     codusur,
@@ -211,10 +212,17 @@ export default function TelaFornecedores({ codusur, supervisor = false, equipe =
                 <dt>Ano vs {Number(dados.periodo.fim.slice(0, 4)) - 1}</dt>
                 <dd>{crescAno === null ? "sem base" : `${crescAno >= 0 ? "▲" : "▼"} ${porcento(Math.abs(crescAno))}`}</dd>
               </div>
-              <div>
-                <dt>Tendência</dt>
-                <dd>{curto(t.tendencia)}</dd>
-              </div>
+              {t.margem !== null ? (
+                <div>
+                  <dt>Margem</dt>
+                  <dd>{porcento(t.margem)}</dd>
+                </div>
+              ) : (
+                <div>
+                  <dt>Tendência</dt>
+                  <dd>{curto(t.tendencia)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Clientes</dt>
                 <dd>{inteiro(t.clientes)}</dd>
@@ -293,6 +301,7 @@ export default function TelaFornecedores({ codusur, supervisor = false, equipe =
                           <Cresc v={ca} semBase="sem base" />
                         </>
                       )}
+                      {x.margem !== null && <span className={fo.pNeutro}>margem {porcento(x.margem)}</span>}
                       <button type="button" className={fo.rx} onClick={() => abrirRaioX(x.cod)}>
                         Raio-x <ChevronRight size={13} />
                       </button>
@@ -425,6 +434,12 @@ function RaioX({ forn, filtros, codusur, quem, onVoltar }: { forn: number; filtr
           <span>Ano {ano}</span>
           <b>{curto(t.ano)}</b>
         </div>
+        {t.margem !== null && (
+          <div>
+            <span>Margem</span>
+            <b>{porcento(t.margem)}</b>
+          </div>
+        )}
       </div>
 
       <p className={fo.leitura}>

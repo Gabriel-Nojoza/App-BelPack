@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Receipt, UserCog, Users } from "lucide-react";
+import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Layers, Package, Receipt, UserCog, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { esquecerFiltros } from "@/lib/ritmo";
 import BarraTopo, { type ItemMenu } from "@/components/BarraTopo";
 import Capa, { type Destino } from "@/components/Capa";
+import Diretoria, { type AbaDiretoria } from "@/components/Diretoria";
 import Esqueleto from "@/components/Esqueleto";
 import Supervisor, { type AbaSupervisor } from "@/components/Supervisor";
 import PainelAprovacao, { type Filtro } from "@/components/PainelAprovacao";
@@ -22,13 +23,15 @@ import styles from "./inicio.module.css";
 
 type Perfil = {
   nome: string;
-  papel: "vendedor" | "aprovador" | "supervisor";
+  papel: "vendedor" | "aprovador" | "supervisor" | "diretoria";
   codusur: number | null;
   codsupervisor?: number | null;
 };
 
 // Primeira tela de cada tipo de acesso
-const ABA_INICIAL: Record<Perfil["papel"], string> = { vendedor: "inicio", aprovador: "fila", supervisor: "inicio" };
+const ABA_INICIAL: Record<Perfil["papel"], string> = { vendedor: "inicio", aprovador: "fila", supervisor: "inicio", diretoria: "inicio" };
+
+const ABAS_DIRETORIA: AbaDiretoria[] = ["inicio", "ano", "gerentes", "filiais", "supervisores", "vendedores", "fornecedores"];
 
 const ABAS_SUPERVISOR: AbaSupervisor[] = ["inicio", "equipe", "clientes", "pedidos", "titulos", "fornecedores"];
 
@@ -118,6 +121,7 @@ export default function Inicio() {
 
   const ehVendedor = perfil.papel === "vendedor";
   const ehSupervisor = perfil.papel === "supervisor";
+  const ehDiretoria = perfil.papel === "diretoria";
 
   // Tocar num item do menu sempre abre a tela "do começo": tira o "?lista=..." do
   // endereço e recria a carteira (sem isso, tocar em "Clientes" dentro de uma lista
@@ -130,7 +134,7 @@ export default function Inicio() {
   }
 
   // Atalhos da Capa. "Ficha do cliente" abre a lista de clientes para escolher qual.
-  function irPara(destino: Destino | AbaSupervisor) {
+  function irPara(destino: Destino | AbaSupervisor | AbaDiretoria) {
     trocarAba(destino === "ficha" ? "clientes" : destino);
     window.scrollTo({ top: 0 });
   }
@@ -155,7 +159,17 @@ export default function Inicio() {
 
   // Menu do vendedor igual ao desenho: Início · Meta · Clientes · Pedidos · Títulos
   // (o pedido de crédito fica no cartão "Pedir crédito / limite" da Capa)
-  const itens: ItemMenu[] = ehVendedor
+  const itens: ItemMenu[] = ehDiretoria
+    ? [
+        // Menu da diretoria igual ao desenho: Início · Ano · Gerentes · Equipe · Fornecedores
+        // (Filiais e Vendedores abrem pelos cartões da Capa)
+        { id: "inicio", rotulo: "Início", icone: Home },
+        { id: "ano", rotulo: "Ano", icone: BarChart3 },
+        { id: "gerentes", rotulo: "Gerentes", icone: Layers },
+        { id: "supervisores", rotulo: "Equipe", icone: Users },
+        { id: "fornecedores", rotulo: "Fornec.", icone: Package },
+      ]
+    : ehVendedor
     ? [
         { id: "inicio", rotulo: "Início", icone: Home },
         { id: "meta", rotulo: "Meta", icone: Gauge },
@@ -179,7 +193,9 @@ export default function Inicio() {
           { id: "vendedores", rotulo: "Acessos", icone: UserCog },
         ];
 
-  const descricao = ehVendedor
+  const descricao = ehDiretoria
+    ? "Diretoria"
+    : ehVendedor
     ? `Vendedor · RCA ${perfil.codusur}`
     : ehSupervisor
       ? `Supervisor · ${equipe}`
@@ -197,7 +213,9 @@ export default function Inicio() {
       />
 
       <main className={styles.conteudo}>
-        {ehSupervisor ? (
+        {ehDiretoria ? (
+          <Diretoria aba={ABAS_DIRETORIA.includes(aba as AbaDiretoria) ? (aba as AbaDiretoria) : "inicio"} toques={toques} nome={perfil.nome} onAba={irPara} />
+        ) : ehSupervisor ? (
           <Supervisor aba={ABAS_SUPERVISOR.includes(aba as AbaSupervisor) ? (aba as AbaSupervisor) : "inicio"} toques={toques} nome={perfil.nome} onAba={irPara} />
         ) : ehVendedor && ficha !== null ? (
           <TelaFicha key={ficha} codcli={ficha} onVoltar={fecharFicha} />

@@ -1,7 +1,7 @@
 -- =====================================================================
 -- BelPack (BIGO): INSTALAÇÃO COMPLETA do banco
 -- Rode UMA vez, num projeto Supabase novo e vazio (SQL Editor > New query > Run).
--- Junta, na ordem: banco.sql (sem dados de teste), 03, 04, 05, 07, 08, 09 e as permissões (02).
+-- Junta, na ordem: banco.sql (sem dados de teste), 03, 04, 05, 07, 08, 09, 14 e as permissões (02).
 -- Não precisa rodar os arquivos separados.
 -- =====================================================================
 
@@ -789,6 +789,18 @@ grant execute on function public.fca_resumo_capa() to authenticated;
 select 'fca_pedidos' as tabela, count(*) as linhas from public.fca_pedidos
 union all select 'fca_produtos_parados', count(*) from public.fca_produtos_parados
 union all select 'clientes com a coluna telefone', count(*) from public.fca_clientes where telefone is null or telefone is not null;
+
+-- ===================================================================== 14 diretoria e gerente
+
+alter table public.fca_perfis add column if not exists codgerente integer;
+
+alter table public.fca_perfis drop constraint if exists fca_perfis_papel_check;
+alter table public.fca_perfis add constraint fca_perfis_papel_check
+  check (papel in ('vendedor', 'aprovador', 'supervisor', 'diretoria', 'gerente'));
+
+alter table public.fca_perfis drop constraint if exists fca_perfis_gerente_tem_codigo;
+alter table public.fca_perfis add constraint fca_perfis_gerente_tem_codigo
+  check (papel <> 'gerente' or codgerente is not null);
 
 -- ===================================================================== 02 permissões (projetos novos sem "grant API access automatically")
 -- =====================================================================

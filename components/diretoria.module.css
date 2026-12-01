@@ -1,0 +1,78 @@
+/* ===== Telas da diretoria (desenho BI GO) ===== */
+
+/* Dois cartões: clientes sem venda e pedidos em aberto */
+.cartoes2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cartoes2 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cartoes2 > div > span,
+.cartoes2 small {
+  color: var(--texto-fraco);
+  font-size: 0.74rem;
+}
+.cartoes2 > div > b {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Curva do ano: acumulado, comparação e meses na meta */
+.ano {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ano > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+}
+.ano span {
+  color: var(--texto-fraco);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ano b {
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.h2 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+/* Posição no ranking */
+.pos {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: var(--fundo);
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+
+@media (max-width: 380px) {
+  .cartoes2 {
+    grid-template-columns: 1fr;
+  }
+}

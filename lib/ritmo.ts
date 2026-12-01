@@ -97,7 +97,8 @@ async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
 }
 
 // Telas do supervisor: Clientes, Pedidos e Títulos com os mesmos filtros; Fornecedores e Raio-x (vendedor e supervisor)
-export type Acao = "ritmo" | "clientes" | "pedidos" | "titulos" | "fornecedores" | "raiox";
+export type Acao = "ritmo" | "clientes" | "pedidos" | "titulos" | "fornecedores" | "raiox" | AcaoDiretoria;
+export type AcaoDiretoria = "empresa" | "ano" | "gerentes" | "filiais" | "supervisores" | "vendedores";
 
 // ---- Fornecedores (base: pedidos enviados). "1" = mesmo período do ano anterior; null = o Power BI não guarda aquelas datas.
 export type Comparar = { mesmoPeriodo: boolean; ano: boolean; ini1: string; fim1: string };
@@ -112,6 +113,7 @@ export type TotalForn = {
   produtos: number;
   produtos1: number | null;
   tendencia: number;
+  margem: number | null; // % (só a diretoria recebe)
 };
 export type LinhaFornecedor = {
   cod: number;
@@ -123,6 +125,7 @@ export type LinhaFornecedor = {
   ano1: number | null;
   clientes: number;
   produtos: number;
+  margem: number | null; // % (só a diretoria recebe)
 };
 export type Fornecedores = {
   hoje: string;
@@ -144,6 +147,76 @@ export type RaioXFornecedor = {
   meses: { mes: number; atual: number | null; anterior: number | null }[];
   produtos: { cod: number; nome: string; valor: number; valor1: number | null; clientes: number }[];
   secoes: { nome: string; valor: number; valor1: number | null; produtos: number }[];
+};
+
+// ---- Diretoria (a empresa toda, com lucro e margem)
+export type Empresa = {
+  hoje: string;
+  desde: string | null;
+  periodo: PeriodoForn;
+  comparar: Comparar & { mesAnterior: boolean };
+  atualizado: string | null;
+  total: {
+    valor: number;
+    meta: number;
+    pct: number | null;
+    tendencia: number;
+    saldo: number;
+    valor1: number | null; // mesmo período do ano anterior
+    mesAnt: number | null; // mesmos dias do mês anterior
+    ano: number;
+    ano1: number | null;
+    fat: number;
+    aberto: number;
+    abertos: number;
+    bloqueados: number;
+    desconto: number | null;
+    clientes: number;
+    clientes1: number | null;
+    produtos: number;
+    pedidos: number;
+    ticket: number;
+    lucro: number | null;
+    margem: number | null;
+    ativos: number; // compraram nos 3 meses antes do período
+    parados: number; // ...e ainda não compraram no período
+    paradosMes: number; // quanto eles compravam por mês
+  };
+};
+export type AnoDiretoria = {
+  hoje: string;
+  desde: string | null;
+  ano: number;
+  periodo: PeriodoForn;
+  atualizado: string | null;
+  meses: { mes: number; valor: number | null; meta: number | null; anterior: number | null; margem: number | null; aberto: boolean }[];
+  acumulado: number;
+  acumulado1: number | null;
+};
+export type LinhaRanking = {
+  cod: string;
+  nome: string;
+  valor: number;
+  meta: number;
+  pct: number | null;
+  tendencia: number;
+  pctTendencia: number | null;
+  valor1: number | null;
+  clientes: number;
+  pedidos: number;
+  vendedores: number;
+  lucro: number | null;
+  margem: number | null;
+};
+export type Ranking = {
+  hoje: string;
+  desde: string | null;
+  dim: "gerentes" | "filiais" | "supervisores" | "vendedores";
+  periodo: PeriodoForn;
+  comparar: Comparar;
+  atualizado: string | null;
+  total: { valor: number; meta: number; pct: number | null; tendencia: number; valor1: number | null; margem: number | null };
+  linhas: LinhaRanking[];
 };
 
 // Crescimento em % (null = sem base para comparar)
@@ -238,8 +311,9 @@ export const NOME_VENCIMENTO: Record<Vencimento, string> = { todos: "Todos os ve
 
 // Quais filtros cada tela usa
 export type Grupos = { tipo: boolean; periodo: boolean; filial: boolean; situacao: boolean; vendedor: boolean; fornecedor: boolean; base: boolean; vencimento: boolean };
-export const GRUPOS_TELA: Record<"meta" | "equipe" | "clientes" | "pedidos" | "titulos" | "fornecedores" | "fornecedoresEquipe", Grupos> = {
+export const GRUPOS_TELA: Record<"meta" | "equipe" | "clientes" | "pedidos" | "titulos" | "fornecedores" | "fornecedoresEquipe" | "diretoria", Grupos> = {
   fornecedores: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: false, fornecedor: false, base: false, vencimento: false },
+  diretoria: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: false, fornecedor: false, base: false, vencimento: false },
   fornecedoresEquipe: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: true, fornecedor: false, base: false, vencimento: false },
   meta: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: false, fornecedor: true, base: true, vencimento: false },
   equipe: { tipo: true, periodo: true, filial: true, situacao: true, vendedor: true, fornecedor: true, base: true, vencimento: false },

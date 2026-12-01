@@ -143,10 +143,15 @@
   color: var(--texto-fraco);
   font-size: 0.72rem;
 }
+.pLaranja {
+  background: var(--laranja-claro);
+  color: var(--laranja);
+}
 .pVerde,
 .pVermelho,
 .pNeutro,
-.pAzul {
+.pAzul,
+.pLaranja {
   display: inline-flex;
   align-items: center;
   gap: 3px;
