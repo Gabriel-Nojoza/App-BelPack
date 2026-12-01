@@ -12,6 +12,8 @@
 // POST { acao: "clientes" | "pedidos" | "titulos", filtros } -> telas do supervisor com os mesmos filtros
 // POST { acao: "fornecedores", filtros }       -> venda por fornecedor (com o mesmo período do ano anterior)
 // POST { acao: "raiox", filtros: { fornecedor } } -> raio-x de um fornecedor (mês a mês, produtos, seções)
+// Só a DIRETORIA (a empresa toda, com lucro e margem):
+// POST { acao: "empresa" | "ano" | "gerentes" | "filiais" | "supervisores" | "vendedores", filtros }
 //   codusur: o supervisor vendo as telas de um vendedor da equipe.
 //
 // Quem pode: vendedor (só ele) e supervisor (só a equipe dele). Confere o login a cada chamada.
@@ -80,8 +82,10 @@ async function quemChamou(env, http, authorization) {
   });
   if (!r.ok) throw new ErroDoUsuario("Sua sessão expirou. Saia e entre de novo.");
   const usuario = await r.json();
-  const [perfil] = await banco(env, http, `fca_perfis?select=papel,ativo,codusur,codsupervisor&id=eq.${encodeURIComponent(usuario.id)}`);
+  const [perfil] = await banco(env, http, `fca_perfis?select=*&id=eq.${encodeURIComponent(usuario.id)}`);
   if (!perfil || !perfil.ativo) throw new ErroDoUsuario("Acesso não encontrado.");
+  // Diretoria: a empresa toda (rcas = null = sem filtro de vendedor) e vê lucro e margem
+  if (perfil.papel === "diretoria") return { papel: "diretoria", rcas: null, margem: true };
   if (perfil.papel === "vendedor" && Number.isInteger(perfil.codusur)) {
     const rcas = await banco(env, http, `fca_rcas?select=codusur,nome&codusur=eq.${perfil.codusur}`);
     return { papel: "vendedor", rcas: rcas.length ? rcas : [{ codusur: perfil.codusur, nome: "" }] };
@@ -369,18 +373,21 @@ export function montarVencidos(linhas, hoje) {
 }
 
 // Opções do painel de filtros (do que esses vendedores venderam nos últimos 90 dias)
+// rcas = null (diretoria): sem filtro de vendedor
 export function consultaFornecedores(rcas, hoje) {
+  const dos = rcas ? `${F}[CODUSUR] IN {${rcas.join(", ")}} && ` : "";
   return `EVALUATE
 TOPN(400,
   SUMMARIZECOLUMNS(${F}[CODFORNEC], ${F}[Fornecedor],
-    FILTER(${F}, ${F}[CODUSUR] IN {${rcas.join(", ")}} && ${F}[DTSAIDA] >= ${dataDax(somaDias(hoje, -90))}),
+    FILTER(${F}, ${dos}${F}[DTSAIDA] >= ${dataDax(somaDias(hoje, -90))}),
     "valor", SUM(${F}[VLVENDA])),
   [valor], DESC)`;
 }
 export function consultaFiliaisTipos(rcas, hoje) {
+  const dos = rcas ? `${P}[CODUSUR] IN {${rcas.join(", ")}} && ` : "";
   return `EVALUATE
 SUMMARIZECOLUMNS(${P}[CODFILIAL], ${P}[CONDVENDA],
-  FILTER(${P}, ${P}[CODUSUR] IN {${rcas.join(", ")}} && ${P}[DATA] >= ${dataDax(somaDias(hoje, -90))}),
+  FILTER(${P}, ${dos}${P}[DATA] >= ${dataDax(somaDias(hoje, -90))}),
   "pedidos", DISTINCTCOUNT(${P}[NUMPED]))`;
 }
 
@@ -406,15 +413,20 @@ export function periodosComparados(p) {
 const VALOR = `SUMX(${P}, ${P}[QT] * ${P}[PRUNIT])`;
 const entre = (de, ate) => `KEEPFILTERS(${P}[DATA] >= ${de} && ${P}[DATA] <= ${ate})`;
 
-// Filtros em forma de tabela (rápidos no Power BI): vendedores, tipo de venda, filial, fornecedor e datas
+// Filtros em forma de tabela (rápidos no Power BI): vendedores, tipo de venda, filial, fornecedor e datas.
+// rcas = null (diretoria): todos os vendedores. Sem "de": sem filtro de data (cada medida põe o dela).
 function filtrosTabela(rcas, f, fornecedor, de, ate) {
   return [
-    `FILTER(ALL(${P}[CODUSUR]), ${P}[CODUSUR] IN {${rcas.join(", ")}})`,
+    rcas ? `FILTER(ALL(${P}[CODUSUR]), ${P}[CODUSUR] IN {${rcas.join(", ")}})` : null,
     `FILTER(ALL(${P}[CONDVENDA]), ${P}[CONDVENDA] IN {${f.tipos.join(", ")}})`,
     f.filial ? `FILTER(ALL(${P}[CODFILIAL]), ${P}[CODFILIAL] = "${f.filial}")` : null,
     fornecedor ? `FILTER(ALL(${P}[CODFORNEC]), ${P}[CODFORNEC] = ${fornecedor})` : null,
-    `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= ${de} && ${P}[DATA] <= ${ate})`,
+    de ? `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= ${de} && ${P}[DATA] <= ${ate})` : null,
   ].filter(Boolean);
+}
+// Os mesmos filtros para a meta (353): vendedores e filial
+function filtrosMeta(rcas, f) {
+  return [rcas ? `${M}[CODUSUR] IN {${rcas.join(", ")}}` : null, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean);
 }
 
 function datasDax(c, p) {
@@ -431,7 +443,9 @@ function datasDax(c, p) {
 
 // Medidas comparadas (atual, ano anterior, acumulado do ano e do ano anterior).
 // "extra" = filtros a mais dentro de cada CALCULATE (o resumo usa; a lista já filtra pelo SUMMARIZECOLUMNS).
-function medidasComparadas(extra = []) {
+// margem = true (só diretoria): traz também o custo, para lucro e margem.
+const CUSTO = `SUM(${P}[VLCUSTOFIN])`;
+function medidasComparadas(extra = [], margem = false) {
   const m = (expr, de, ate) => `CALCULATE(${[expr, entre(de, ate), ...extra].join(", ")})`;
   const clientes = `DISTINCTCOUNT(${P}[CODCLI])`;
   const produtos = `DISTINCTCOUNT(${P}[CODPROD])`;
@@ -444,29 +458,33 @@ function medidasComparadas(extra = []) {
     `"clientes1", ${m(clientes, "_ini1", "_fim1")}`,
     `"produtos", ${m(produtos, "_ini", "_fim")}`,
     `"produtos1", ${m(produtos, "_ini1", "_fim1")}`,
-  ].join(",\n  ");
+    margem ? `"custo", ${m(CUSTO, "_ini", "_fim")}` : null,
+    margem ? `"custo1", ${m(CUSTO, "_ini1", "_fim1")}` : null,
+  ]
+    .filter(Boolean)
+    .join(",\n  ");
 }
 
 // Uma linha por fornecedor que esses vendedores venderam no período (ou no mesmo período do ano anterior)
-export function consultaListaFornecedores(rcas, f, p) {
+export function consultaListaFornecedores(rcas, f, p, margem = false) {
   const c = periodosComparados(p);
   return `${datasDax(c, p)}
 EVALUATE
 SUMMARIZECOLUMNS(${P}[CODFORNEC],
   ${filtrosTabela(rcas, f, null, dataDax(c.desde), "_fim").join(",\n  ")},
-  ${medidasComparadas()},
+  ${medidasComparadas([], margem)},
   "nome", VAR cf = SELECTEDVALUE(${P}[CODFORNEC]) RETURN CALCULATE(MAX(PCFORNEC[Fornecedor]), REMOVEFILTERS(), PCFORNEC[CODFORNEC] = cf))`;
 }
 
 // Totais (todos os fornecedores ou um só), dias úteis, desde quando o Power BI guarda pedidos e a hora da atualização
-export function consultaResumoFornecedor(rcas, f, p, fornecedor = null) {
+export function consultaResumoFornecedor(rcas, f, p, fornecedor = null, margem = false) {
   const c = periodosComparados(p);
   const filtros = filtrosTabela(rcas, f, fornecedor, dataDax(c.desde), "_fim");
-  const meta = [`${M}[CODUSUR] IN {${rcas.join(", ")}}`, `${M}[VLVENDAPREV] > 0`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean).join(", ");
+  const meta = [...filtrosMeta(rcas, f), `${M}[VLVENDAPREV] > 0`].join(", ");
   return `${datasDax(c, p)}
 EVALUATE
 ROW(
-  ${medidasComparadas(filtros)},
+  ${medidasComparadas(filtros, margem)},
   "uteis", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${meta}, ${M}[DATA] >= _mi && ${M}[DATA] <= _mf),
   "passados", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${meta}, ${M}[DATA] >= _mi && ${M}[DATA] <= _fim),
   "desde", CALCULATE(MIN(${P}[DATA]), REMOVEFILTERS()),
@@ -513,6 +531,136 @@ TOPN(6,
     "valor1", CALCULATE(${VALOR}, ${entre("_ini1", "_fim1")}),
     "produtos", CALCULATE(DISTINCTCOUNT(${P}[CODPROD]), ${entre("_ini", "_fim")})),
   [valor], DESC)`;
+}
+
+// ---- Diretoria: a empresa toda (rcas = null), com lucro e margem (custo = PEDIDOS[VLCUSTOFIN])
+
+// "2026-11-29" -> "2026-10-29" (31/03 vira 28 ou 29/02)
+export function umMesAntes(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(a, m - 2, d));
+  if (dt.getUTCMonth() !== (m + 10) % 12) dt.setUTCDate(0);
+  return dt.toISOString().slice(0, 10);
+}
+
+function filtrosFaturado(rcas, f) {
+  return [
+    rcas ? `${F}[CODUSUR] IN {${rcas.join(", ")}}` : null,
+    `${F}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
+    `ISBLANK(${F}[DTCANCEL])`,
+    f.filial ? `${F}[CODFILIAL] = "${f.filial}"` : null,
+    `${F}[DTSAIDA] >= _ini && ${F}[DTSAIDA] <= _fim`,
+  ].filter(Boolean);
+}
+
+// Capa: todos os indicadores do Ritmo + lucro, margem, comparações, clientes sem venda e pedidos em aberto
+export function consultaEmpresa(rcas, f, p, margem) {
+  const c = periodosComparados(p);
+  const base = filtrosTabela(rcas, f, null);
+  const fat = filtrosFaturado(rcas, f).join(", ");
+  const meta = filtrosMeta(rcas, f);
+  const em = (expr, de, ate, ...mais) => `CALCULATE(${[expr, entre(de, ate), ...base, ...mais].join(", ")})`;
+  const abertos = `KEEPFILTERS(${P}[POSICAO] <> "F" && ${P}[POSICAO] <> "C")`;
+  return `${datasDax(c, p)}
+  VAR _pi = ${dataDax(umMesAntes(p.ini))}
+  VAR _pf = ${dataDax(umMesAntes(p.fim))}
+  VAR _q0 = ${dataDax(inicioMes(p.ini, 3))}
+EVALUATE
+VAR antes = CALCULATETABLE(VALUES(${P}[CODCLI]), ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _q0 && ${P}[DATA] < _ini)`].join(", ")})
+VAR agora = CALCULATETABLE(VALUES(${P}[CODCLI]), ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _ini && ${P}[DATA] <= _fim)`].join(", ")})
+VAR parados = EXCEPT(antes, agora)
+RETURN ROW(
+  ${medidasComparadas(base, margem)},
+  "mesAnt", ${em(VALOR, "_pi", "_pf")},
+  "pedidos", ${em(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim")},
+  "aberto", ${em(VALOR, "_ini", "_fim", abertos)},
+  "abertos", ${em(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim", abertos)},
+  "bloqueados", ${em(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim", `KEEPFILTERS(${P}[POSICAO] = "B")`)},
+  "fat", CALCULATE(SUM(${F}[VLVENDA]), ${fat}),
+  "desconto", CALCULATE(SUM(${F}[Desconto]), ${fat}),
+  "tabela", CALCULATE(SUM(${F}[VLTABELA]), ${fat}),
+  "meta", CALCULATE(SUM(${M}[VLVENDAPREV]), ${[...meta, `${M}[DATA] >= _mi && ${M}[DATA] <= _mf`].join(", ")}),
+  "uteis", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${[...meta, `${M}[VLVENDAPREV] > 0`, `${M}[DATA] >= _mi && ${M}[DATA] <= _mf`].join(", ")}),
+  "passados", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${[...meta, `${M}[VLVENDAPREV] > 0`, `${M}[DATA] >= _mi && ${M}[DATA] <= _fim`].join(", ")}),
+  "ativos", COUNTROWS(antes),
+  "parados", COUNTROWS(parados),
+  "paradosValor", CALCULATE(${VALOR}, ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _q0 && ${P}[DATA] < _ini)`, `TREATAS(parados, ${P}[CODCLI])`].join(", ")}),
+  "desde", CALCULATE(MIN(${P}[DATA]), REMOVEFILTERS()),
+  "atualizado", MAX(Atualizacao[Data e Hora Certa])
+)`;
+}
+
+// Curva do ano: cada mês do ano do período (realizado, meta, ano anterior e custo)
+export function consultaAno(rcas, f, p, margem) {
+  const ano = Number(p.fim.slice(0, 4));
+  const base = filtrosTabela(rcas, f, null).join(", ");
+  const meta = filtrosMeta(rcas, f);
+  const fimMesAte = (a, teto) => `MIN(EOMONTH(DATE(${a}, m, 1), 0), ${dataDax(teto)})`;
+  const soma = (expr, a, teto) => `CALCULATE(${expr}, ${base}, ${P}[DATA] >= DATE(${a}, m, 1) && ${P}[DATA] <= ${fimMesAte(a, teto)})`;
+  return `EVALUATE
+ADDCOLUMNS(GENERATESERIES(1, 12, 1),
+  "valor", VAR m = [Value] RETURN ${soma(VALOR, ano, p.fim)},
+  "valor1", VAR m = [Value] RETURN ${soma(VALOR, ano - 1, umAnoAntes(p.fim))},
+  "meta", VAR m = [Value] RETURN CALCULATE(SUM(${M}[VLVENDAPREV]), ${[...meta, `${M}[DATA] >= DATE(${ano}, m, 1) && ${M}[DATA] <= EOMONTH(DATE(${ano}, m, 1), 0)`].join(", ")})${
+    margem ? `,\n  "custo", VAR m = [Value] RETURN ${soma(CUSTO, ano, p.fim)}` : ""
+  })`;
+}
+
+// Dias úteis do período (dias com meta), desde quando o Power BI guarda pedidos e a hora da atualização
+export function consultaUteis(rcas, f, p) {
+  const meta = [...filtrosMeta(rcas, f), `${M}[VLVENDAPREV] > 0`];
+  return `EVALUATE
+ROW(
+  "uteis", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${[...meta, `${M}[DATA] >= ${dataDax(p.mesIni)} && ${M}[DATA] <= ${dataDax(p.mesFim)}`].join(", ")}),
+  "passados", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${[...meta, `${M}[DATA] >= ${dataDax(p.mesIni)} && ${M}[DATA] <= ${dataDax(p.fim)}`].join(", ")}),
+  "desde", CALCULATE(MIN(${P}[DATA]), REMOVEFILTERS()),
+  "atualizado", MAX(Atualizacao[Data e Hora Certa])
+)`;
+}
+
+// Rankings: uma linha por gerente, filial, supervisor ou vendedor
+const DIMENSAO = {
+  gerentes: {
+    col: `${P}[CODGERENTE]`,
+    nome: `CALCULATE(MAX(Gerente[NOMEGERENTE]), REMOVEFILTERS(), Gerente[CODGERENTE] = g)`,
+    // a meta do gerente = a meta dos vendedores que venderam por ele no período
+    meta: (datas, filial) =>
+      `VAR r = CALCULATETABLE(VALUES(${P}[CODUSUR]), ${entre("_ini", "_fim")}) RETURN CALCULATE(SUM(${M}[VLVENDAPREV]), ${["REMOVEFILTERS()", `TREATAS(r, ${M}[CODUSUR])`, datas, filial].filter(Boolean).join(", ")})`,
+  },
+  filiais: {
+    col: `${P}[CODFILIAL]`,
+    nome: `CALCULATE(MAX('Nome Filial'[Filial]), REMOVEFILTERS(), 'Nome Filial'[Cod] & "" = g & "")`,
+    meta: (datas) => `CALCULATE(SUM(${M}[VLVENDAPREV]), REMOVEFILTERS(), ${M}[CODFILIAL] & "" = g & "", ${datas})`,
+  },
+  supervisores: {
+    col: `${P}[CODSUPERVISOR]`,
+    nome: `CALCULATE(MAX(Supervisor[NOME]), REMOVEFILTERS(), Supervisor[CODSUPERVISOR] = g)`,
+    meta: (datas, filial) => `CALCULATE(SUM(${M}[VLVENDAPREV]), ${["REMOVEFILTERS()", `${M}[CODSUPERVISOR] = g`, datas, filial].filter(Boolean).join(", ")})`,
+  },
+  vendedores: {
+    col: `${P}[CODUSUR]`,
+    nome: `CALCULATE(MAX(PCUSUARI[NOME]), REMOVEFILTERS(), PCUSUARI[CODUSUR] = g)`,
+    meta: (datas, filial) => `CALCULATE(SUM(${M}[VLVENDAPREV]), ${["REMOVEFILTERS()", `${M}[CODUSUR] = g`, datas, filial].filter(Boolean).join(", ")})`,
+  },
+};
+
+export function consultaRanking(dim, rcas, f, p, margem) {
+  const d = DIMENSAO[dim];
+  const c = periodosComparados(p);
+  const datasMeta = `${M}[DATA] >= _mi && ${M}[DATA] <= _mf`;
+  const filialMeta = f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null;
+  const m = (expr, de, ate) => `CALCULATE(${expr}, ${entre(de, ate)})`;
+  return `${datasDax(c, p)}
+EVALUATE
+SUMMARIZECOLUMNS(${d.col},
+  ${filtrosTabela(rcas, f, null, dataDax(c.desde), "_fim").join(",\n  ")},
+  "valor", ${m(VALOR, "_ini", "_fim")},
+  "valor1", ${m(VALOR, "_ini1", "_fim1")},
+  "clientes", ${m(`DISTINCTCOUNT(${P}[CODCLI])`, "_ini", "_fim")},
+  "pedidos", ${m(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim")},
+  "vendedores", ${m(`DISTINCTCOUNT(${P}[CODUSUR])`, "_ini", "_fim")},${margem ? `\n  "custo", ${m(CUSTO, "_ini", "_fim")},` : ""}
+  "meta", VAR g = SELECTEDVALUE(${d.col}) RETURN ${d.meta(datasMeta, filialMeta)},
+  "nome", VAR g = SELECTEDVALUE(${d.col}) RETURN ${d.nome})`;
 }
 
 // ---------------------------------------------------------------- contas
@@ -651,6 +799,8 @@ function montarResumo(l, p, comp) {
     produtos: num(l.produtos),
     produtos1: comp.temMesmoPeriodo ? num(l.produtos1) : null,
     tendencia: passados > 0 && uteis > passados ? r2((valor / passados) * uteis) : valor,
+    // lucro e margem: só vêm quando quem pediu é a diretoria (a consulta traz o custo)
+    margem: "custo" in l ? margemDe(valor, num(l.custo)) : null,
     periodo: { ...p, diasUteis: uteis, diasPassados: passados, diasRestantes: Math.max(0, uteis - passados), ritmo: uteis ? passados / uteis : 0 },
   };
 }
@@ -671,6 +821,7 @@ export function montarFornecedores({ linhas, resumo, p, hoje }) {
       ano1: comp.temAno ? r2(num(l.ano1)) : null,
       clientes: num(l.clientes),
       produtos: num(l.produtos),
+      margem: "custo" in l ? margemDe(num(l.valor), num(l.custo)) : null,
     }))
     .sort((a, b) => b.valor - a.valor);
   const { periodo, ...resto } = total;
@@ -725,6 +876,148 @@ export function montarRaioX({ fornecedor, resumo, meses, produtos, secoes, p, ho
   };
 }
 
+// ---- Diretoria
+const margemDe = (valor, custo) => (valor > 0 && custo > 0 ? r2(((valor - custo) / valor) * 100) : null);
+
+function periodoComUteis(p, l, hoje) {
+  const uteis = num(l.uteis);
+  const passados = Math.min(num(l.passados), uteis);
+  return { ...p, hoje, diasUteis: uteis, diasPassados: passados, diasRestantes: Math.max(0, uteis - passados), ritmo: uteis ? passados / uteis : 0 };
+}
+const tendenciaDe = (valor, per) => (per.diasPassados > 0 && per.diasUteis > per.diasPassados ? r2((valor / per.diasPassados) * per.diasUteis) : valor);
+
+export function montarEmpresa({ l, p, hoje, margem }) {
+  const desde = soDia(l.desde);
+  const comp = comparacoes(p, desde);
+  const periodo = periodoComUteis(p, l, hoje);
+  const valor = r2(num(l.valor));
+  const meta = r2(num(l.meta));
+  const pedidos = num(l.pedidos);
+  const tabela = num(l.tabela);
+  const custo = num(l.custo);
+  return {
+    hoje,
+    desde,
+    periodo,
+    comparar: { mesmoPeriodo: comp.temMesmoPeriodo, ano: comp.temAno, ini1: comp.c.ini1, fim1: comp.c.fim1, mesAnterior: !!desde && desde <= umMesAntes(p.ini) },
+    atualizado: l.atualizado ?? null,
+    total: {
+      valor,
+      meta,
+      pct: meta > 0 ? (valor / meta) * 100 : null,
+      tendencia: tendenciaDe(valor, periodo),
+      saldo: r2(Math.max(0, meta - valor)),
+      valor1: comp.temMesmoPeriodo ? r2(num(l.valor1)) : null,
+      mesAnt: !!desde && desde <= umMesAntes(p.ini) ? r2(num(l.mesAnt)) : null,
+      ano: r2(num(l.ano)),
+      ano1: comp.temAno ? r2(num(l.ano1)) : null,
+      fat: r2(num(l.fat)),
+      aberto: r2(num(l.aberto)),
+      abertos: num(l.abertos),
+      bloqueados: num(l.bloqueados),
+      desconto: tabela > 0 ? -(num(l.desconto) / tabela) * 100 : null,
+      clientes: num(l.clientes),
+      clientes1: comp.temMesmoPeriodo ? num(l.clientes1) : null,
+      produtos: num(l.produtos),
+      pedidos,
+      ticket: pedidos > 0 ? r2(valor / pedidos) : 0,
+      lucro: margem ? r2(valor - custo) : null,
+      margem: margem ? margemDe(valor, custo) : null,
+      ativos: num(l.ativos), // compraram nos 3 meses antes do período
+      parados: num(l.parados), // ...e ainda não compraram no período
+      paradosMes: r2(num(l.paradosValor) / 3), // quanto eles compravam por mês
+    },
+  };
+}
+
+export function montarAno({ linhas, u, p, hoje, margem }) {
+  const desde = soDia(u.desde);
+  const ano = Number(p.fim.slice(0, 4));
+  const mesFim = Number(p.fim.slice(5, 7));
+  const meses = linhas
+    .map((l) => {
+      const m = num(l.Value);
+      const inicioAnt = `${ano - 1}-${String(m).padStart(2, "0")}-01`;
+      const valor = m <= mesFim ? r2(num(l.valor)) : null;
+      return {
+        mes: m,
+        valor,
+        meta: r2(num(l.meta)) || null,
+        anterior: desde && desde <= inicioAnt ? r2(num(l.valor1)) : null,
+        margem: margem && valor ? margemDe(valor, num(l.custo)) : null,
+        aberto: m === mesFim, // o mês do período ainda pode estar em andamento
+      };
+    })
+    .sort((a, b) => a.mes - b.mes);
+  const acumulado = r2(meses.reduce((s, m) => s + (m.valor ?? 0), 0));
+  const comAnterior = meses.filter((m) => m.valor !== null && m.anterior !== null);
+  return {
+    hoje,
+    desde,
+    ano,
+    periodo: periodoComUteis(p, u, hoje),
+    atualizado: u.atualizado ?? null,
+    meses,
+    acumulado,
+    // Acumulado do ano anterior só se o Power BI tem todos os meses comparados
+    acumulado1: comAnterior.length && comAnterior.length === meses.filter((m) => m.valor !== null).length ? r2(comAnterior.reduce((s, m) => s + (m.anterior ?? 0), 0)) : null,
+  };
+}
+
+export function montarRanking({ linhas, u, dim, p, hoje, margem }) {
+  const desde = soDia(u.desde);
+  const comp = comparacoes(p, desde);
+  const periodo = periodoComUteis(p, u, hoje);
+  const col = { gerentes: "CODGERENTE", filiais: "CODFILIAL", supervisores: "CODSUPERVISOR", vendedores: "CODUSUR" }[dim];
+  const linhasOk = linhas
+    .map((l) => {
+      const valor = r2(num(l.valor));
+      const meta = r2(num(l.meta));
+      const custo = num(l.custo);
+      const tendencia = tendenciaDe(valor, periodo);
+      return {
+        cod: String(l[col] ?? "").trim(),
+        nome: String(l.nome ?? "").trim(),
+        valor,
+        meta,
+        pct: meta > 0 ? (valor / meta) * 100 : null,
+        tendencia,
+        pctTendencia: meta > 0 ? (tendencia / meta) * 100 : null,
+        valor1: comp.temMesmoPeriodo ? r2(num(l.valor1)) : null,
+        clientes: num(l.clientes),
+        pedidos: num(l.pedidos),
+        vendedores: num(l.vendedores),
+        lucro: margem ? r2(valor - custo) : null,
+        margem: margem ? margemDe(valor, custo) : null,
+      };
+    })
+    .filter((x) => x.cod && (x.valor > 0 || x.meta > 0))
+    .map((x) => ({ ...x, nome: x.nome || `${dim === "filiais" ? "Filial" : "Código"} ${x.cod}` }))
+    // Quem tem meta primeiro (maior % em cima), depois quem só tem venda
+    .sort((a, b) => (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.valor - a.valor);
+  const soma = (k) => linhasOk.reduce((s, x) => s + num(x[k]), 0);
+  const valor = r2(soma("valor"));
+  const meta = r2(soma("meta"));
+  const custoTotal = margem ? linhasOk.reduce((s, x) => s + (x.valor - (x.lucro ?? 0)), 0) : 0;
+  return {
+    hoje,
+    desde,
+    dim,
+    periodo,
+    comparar: { mesmoPeriodo: comp.temMesmoPeriodo, ano: comp.temAno, ini1: comp.c.ini1, fim1: comp.c.fim1 },
+    atualizado: u.atualizado ?? null,
+    total: {
+      valor,
+      meta,
+      pct: meta > 0 ? (valor / meta) * 100 : null,
+      tendencia: tendenciaDe(valor, periodo),
+      valor1: comp.temMesmoPeriodo ? r2(soma("valor1")) : null,
+      margem: margem ? margemDe(valor, custoTotal) : null,
+    },
+    linhas: linhasOk,
+  };
+}
+
 // Tamanho da carteira de cada vendedor = clientes que o app copiou (o mesmo número das outras telas)
 async function contarCarteiras(env, http, rcas) {
   const pares = await Promise.all(
@@ -769,18 +1062,24 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Faltam SUPABASE_URL e a chave secreta do Supabase.");
     if (!env.PBI_TENANT_ID || !env.PBI_CLIENT_ID || !env.PBI_CLIENT_SECRET) throw new Error("Faltam os segredos PBI_* do Power BI.");
     const acao = corpo?.acao;
-    if (!["ritmo", "opcoes", "clientes", "pedidos", "titulos", "fornecedores", "raiox"].includes(acao)) throw new ErroDoUsuario("Ação desconhecida.");
+    const DIRETORIA = ["empresa", "ano", "gerentes", "filiais", "supervisores", "vendedores"];
+    if (!["ritmo", "opcoes", "clientes", "pedidos", "titulos", "fornecedores", "raiox", ...DIRETORIA].includes(acao)) throw new ErroDoUsuario("Ação desconhecida.");
 
     const quem = await quemChamou(env, http, authorization);
-    let rcas = quem.rcas.map((r) => r.codusur).filter(Number.isInteger);
-    const nomes = new Map(quem.rcas.map((r) => [r.codusur, r.nome]));
-    // Supervisor olhando as telas de um vendedor: só se ele for da equipe
+    const todos = quem.rcas === null; // diretoria: a empresa toda
+    // Telas da diretoria só para a diretoria; telas que dependem da carteira, só para vendedor e supervisor
+    if (DIRETORIA.includes(acao) && !todos) throw new ErroDoUsuario("Esta tela é da diretoria.");
+    if (todos && !["opcoes", "fornecedores", "raiox", ...DIRETORIA].includes(acao)) throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
+    let rcas = todos ? null : quem.rcas.map((r) => r.codusur).filter(Number.isInteger);
+    const nomes = new Map((quem.rcas ?? []).map((r) => [r.codusur, r.nome]));
+    // Supervisor olhando as telas de um vendedor: só se ele for da equipe (a diretoria pode ver qualquer um)
     if (corpo?.codusur !== undefined && corpo?.codusur !== null) {
       const c = Number(corpo.codusur);
-      if (!rcas.includes(c)) throw new ErroDoUsuario("Esse vendedor não é da sua equipe.");
+      if (!Number.isInteger(c) || c <= 0 || (!todos && !rcas.includes(c))) throw new ErroDoUsuario("Esse vendedor não é da sua equipe.");
       rcas = [c];
     }
-    if (!rcas.length) throw new ErroDoUsuario("Nenhum vendedor ativo na sua equipe.");
+    if (rcas && !rcas.length) throw new ErroDoUsuario("Nenhum vendedor ativo na sua equipe.");
+    const margem = quem.margem === true; // lucro e margem: só a diretoria recebe
     const hoje = hojeFortaleza(agora);
 
     if (acao === "opcoes") {
@@ -797,27 +1096,43 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     if (acao === "raiox" && !f.fornecedor) throw new ErroDoUsuario("Escolha um fornecedor.");
     if (acao === "fornecedores") f.fornecedor = null; // a lista é de todos os fornecedores
     if (f.vendedores.length) {
-      const escolhidos = rcas.filter((c) => f.vendedores.includes(c));
+      const escolhidos = rcas ? rcas.filter((c) => f.vendedores.includes(c)) : f.vendedores;
       if (escolhidos.length) rcas = escolhidos;
     }
     const p = montarPeriodo(f, hoje);
-    const chave = await chaveDoCache({ v: VERSAO, acao, rcas, f, hoje });
+    const chave = await chaveDoCache({ v: VERSAO, acao, rcas, f, hoje, margem });
     const guardado = await lerCache(env, http, chave, agora);
     if (guardado) return { status: 200, json: guardado };
+
+    if (DIRETORIA.includes(acao)) {
+      let resposta;
+      if (acao === "empresa") {
+        const [l] = await powerBi(env, http, consultaEmpresa(rcas, f, p, margem));
+        resposta = montarEmpresa({ l: l ?? {}, p, hoje, margem });
+      } else if (acao === "ano") {
+        const [linhas, [u]] = await Promise.all([powerBi(env, http, consultaAno(rcas, f, p, margem)), powerBi(env, http, consultaUteis(rcas, f, p))]);
+        resposta = montarAno({ linhas, u: u ?? {}, p, hoje, margem });
+      } else {
+        const [linhas, [u]] = await Promise.all([powerBi(env, http, consultaRanking(acao, rcas, f, p, margem)), powerBi(env, http, consultaUteis(rcas, f, p))]);
+        resposta = montarRanking({ linhas, u: u ?? {}, dim: acao, p, hoje, margem });
+      }
+      await gravarCache(env, http, chave, resposta, agora);
+      return { status: 200, json: resposta };
+    }
 
     if (acao === "fornecedores" || acao === "raiox") {
       const resposta =
         acao === "fornecedores"
           ? await (async () => {
               const [linhas, [resumo]] = await Promise.all([
-                powerBi(env, http, consultaListaFornecedores(rcas, f, p)),
-                powerBi(env, http, consultaResumoFornecedor(rcas, f, p)),
+                powerBi(env, http, consultaListaFornecedores(rcas, f, p, margem)),
+                powerBi(env, http, consultaResumoFornecedor(rcas, f, p, null, margem)),
               ]);
               return montarFornecedores({ linhas, resumo: resumo ?? {}, p, hoje });
             })()
           : await (async () => {
               const [[resumo], meses, produtos, secoes] = await Promise.all([
-                powerBi(env, http, consultaResumoFornecedor(rcas, f, p, f.fornecedor)),
+                powerBi(env, http, consultaResumoFornecedor(rcas, f, p, f.fornecedor, margem)),
                 powerBi(env, http, consultaMesesFornecedor(rcas, f, p, f.fornecedor)),
                 powerBi(env, http, consultaProdutosFornecedor(rcas, f, p, f.fornecedor)),
                 powerBi(env, http, consultaSecoesFornecedor(rcas, f, p, f.fornecedor)),
