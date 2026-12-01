@@ -585,6 +585,10 @@ RETURN ROW(
   "ativos", COUNTROWS(antes),
   "parados", COUNTROWS(parados),
   "paradosValor", CALCULATE(${VALOR}, ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _q0 && ${P}[DATA] < _ini)`, `TREATAS(parados, ${P}[CODCLI])`].join(", ")}),
+  "gerentes", ${em(`DISTINCTCOUNT(${P}[CODGERENTE])`, "_ini", "_fim")},
+  "supervisores", ${em(`DISTINCTCOUNT(${P}[CODSUPERVISOR])`, "_ini", "_fim")},
+  "vendedores", ${em(`DISTINCTCOUNT(${P}[CODUSUR])`, "_ini", "_fim")},
+  "filiais", ${em(`DISTINCTCOUNT(${P}[CODFILIAL])`, "_ini", "_fim")},
   "desde", CALCULATE(MIN(${P}[DATA]), REMOVEFILTERS()),
   "atualizado", MAX(Atualizacao[Data e Hora Certa])
 )`;
@@ -658,7 +662,9 @@ SUMMARIZECOLUMNS(${d.col},
   "valor1", ${m(VALOR, "_ini1", "_fim1")},
   "clientes", ${m(`DISTINCTCOUNT(${P}[CODCLI])`, "_ini", "_fim")},
   "pedidos", ${m(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim")},
-  "vendedores", ${m(`DISTINCTCOUNT(${P}[CODUSUR])`, "_ini", "_fim")},${margem ? `\n  "custo", ${m(CUSTO, "_ini", "_fim")},` : ""}
+  "vendedores", ${m(`DISTINCTCOUNT(${P}[CODUSUR])`, "_ini", "_fim")},
+  "ano", ${m(VALOR, "_a0", "_fim")},
+  "ano1", ${m(VALOR, "_a1", "_fim1")},${margem ? `\n  "custo", ${m(CUSTO, "_ini", "_fim")},` : ""}
   "meta", VAR g = SELECTEDVALUE(${d.col}) RETURN ${d.meta(datasMeta, filialMeta)},
   "nome", VAR g = SELECTEDVALUE(${d.col}) RETURN ${d.nome})`;
 }
@@ -878,6 +884,8 @@ export function montarRaioX({ fornecedor, resumo, meses, produtos, secoes, p, ho
 
 // ---- Diretoria
 const margemDe = (valor, custo) => (valor > 0 && custo > 0 ? r2(((valor - custo) / valor) * 100) : null);
+// Margem fora de 0–80% = custo inconsistente na fonte (não mostra)
+const margemSensata = (m) => (m !== null && m >= 0 && m <= 80 ? m : null);
 
 function periodoComUteis(p, l, hoje) {
   const uteis = num(l.uteis);
@@ -913,6 +921,7 @@ export function montarEmpresa({ l, p, hoje, margem }) {
       ano1: comp.temAno ? r2(num(l.ano1)) : null,
       fat: r2(num(l.fat)),
       aberto: r2(num(l.aberto)),
+      fatAberto: r2(num(l.fat) + num(l.aberto)),
       abertos: num(l.abertos),
       bloqueados: num(l.bloqueados),
       desconto: tabela > 0 ? -(num(l.desconto) / tabela) * 100 : null,
@@ -923,6 +932,13 @@ export function montarEmpresa({ l, p, hoje, margem }) {
       ticket: pedidos > 0 ? r2(valor / pedidos) : 0,
       lucro: margem ? r2(valor - custo) : null,
       margem: margem ? margemDe(valor, custo) : null,
+      // Margem do mesmo período do ano anterior: só quando o custo daquela época é confiável
+      // (na BelPack, antes de jun/2026 o custo sai maior que a venda: aí fica vazio)
+      margem1: margem && comp.temMesmoPeriodo ? margemSensata(margemDe(num(l.valor1), num(l.custo1))) : null,
+      gerentes: num(l.gerentes),
+      supervisores: num(l.supervisores),
+      vendedores: num(l.vendedores),
+      filiais: num(l.filiais),
       ativos: num(l.ativos), // compraram nos 3 meses antes do período
       parados: num(l.parados), // ...e ainda não compraram no período
       paradosMes: r2(num(l.paradosValor) / 3), // quanto eles compravam por mês
@@ -944,7 +960,7 @@ export function montarAno({ linhas, u, p, hoje, margem }) {
         valor,
         meta: r2(num(l.meta)) || null,
         anterior: desde && desde <= inicioAnt ? r2(num(l.valor1)) : null,
-        margem: margem && valor ? margemDe(valor, num(l.custo)) : null,
+        margem: margem && valor ? margemSensata(margemDe(valor, num(l.custo))) : null,
         aberto: m === mesFim, // o mês do período ainda pode estar em andamento
       };
     })
@@ -989,12 +1005,17 @@ export function montarRanking({ linhas, u, dim, p, hoje, margem }) {
         vendedores: num(l.vendedores),
         lucro: margem ? r2(valor - custo) : null,
         margem: margem ? margemDe(valor, custo) : null,
+        ano: r2(num(l.ano)),
+        ano1: comp.temAno ? r2(num(l.ano1)) : null,
       };
     })
     .filter((x) => x.cod && (x.valor > 0 || x.meta > 0))
     .map((x) => ({ ...x, nome: x.nome || `${dim === "filiais" ? "Filial" : "Código"} ${x.cod}` }))
-    // Quem tem meta primeiro (maior % em cima), depois quem só tem venda
-    .sort((a, b) => (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.valor - a.valor);
+    // Como no desenho: supervisores pela % da meta (quem tem meta primeiro);
+    // gerentes, filiais e vendedores pela maior venda
+    .sort((a, b) =>
+      dim === "supervisores" ? (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.valor - a.valor : b.valor - a.valor,
+    );
   const soma = (k) => linhasOk.reduce((s, x) => s + num(x[k]), 0);
   const valor = r2(soma("valor"));
   const meta = r2(soma("meta"));

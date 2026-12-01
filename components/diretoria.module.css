@@ -76,3 +76,53 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Filiais: um cartão por filial (desenho) */
+.filial {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.filialTopo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.filialTopo b {
+  font-size: 0.95rem;
+}
+.filialPe {
+  color: var(--texto-fraco);
+  font-size: 0.74rem;
+}
+.mini4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.mini4 > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--cartao);
+}
+.mini4 span {
+  color: var(--texto-fraco);
+  font-size: 0.66rem;
+}
+.mini4 b {
+  overflow: hidden;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .mini4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

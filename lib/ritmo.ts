@@ -168,6 +168,7 @@ export type Empresa = {
     ano1: number | null;
     fat: number;
     aberto: number;
+    fatAberto: number;
     abertos: number;
     bloqueados: number;
     desconto: number | null;
@@ -178,6 +179,11 @@ export type Empresa = {
     ticket: number;
     lucro: number | null;
     margem: number | null;
+    margem1: number | null; // margem do mesmo período do ano anterior (null = sem custo confiável)
+    gerentes: number;
+    supervisores: number;
+    vendedores: number;
+    filiais: number;
     ativos: number; // compraram nos 3 meses antes do período
     parados: number; // ...e ainda não compraram no período
     paradosMes: number; // quanto eles compravam por mês
@@ -207,6 +213,8 @@ export type LinhaRanking = {
   vendedores: number;
   lucro: number | null;
   margem: number | null;
+  ano: number; // acumulado do ano
+  ano1: number | null; // acumulado do ano anterior (null = o Power BI não guarda)
 };
 export type Ranking = {
   hoje: string;

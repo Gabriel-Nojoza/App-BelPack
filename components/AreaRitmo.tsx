@@ -26,13 +26,21 @@ export function CabecalhoRitmo({ titulo, quem, atualizado, onFiltros }: { titulo
 
 // ---------------------------------------------------------------- Período · Dados até · Final · Faltam
 // (usa só o período: serve para a Meta, a Equipe e os Fornecedores)
-export function FaixaPeriodo({ periodo: p, filtros }: { periodo: Pick<Ritmo["periodo"], "ini" | "fim" | "mesFim" | "diasRestantes">; filtros: FiltrosRitmo }) {
+export function FaixaPeriodo({
+  periodo: p,
+  filtros,
+  rotulo,
+}: {
+  periodo: Pick<Ritmo["periodo"], "ini" | "fim" | "mesFim" | "diasRestantes">;
+  filtros: FiltrosRitmo;
+  rotulo?: string; // ex.: "Ano 2026" na curva do ano
+}) {
   const fechado = p.diasRestantes === 0;
   return (
     <div className={r.periodo}>
       <div>
         <span>Período</span>
-        <b>{nomePeriodo(filtros)}</b>
+        <b>{rotulo ?? nomePeriodo(filtros)}</b>
       </div>
       <div>
         <span>Dados até</span>
