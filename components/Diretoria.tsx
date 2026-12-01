@@ -139,7 +139,7 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
         const t = e.total;
         const p = e.periodo;
         const temMeta = t.meta > 0;
-        const bateu = temMeta && t.valor >= t.meta;
+        const bateu = temMeta && t.realizado >= t.meta; // como na Ritmo do BI: meta × faturado + aberto
         const ritmo = p.diasRestantes > 0 ? p.ritmo * 100 : 0;
         const pctTend = temMeta ? (t.tendencia / t.meta) * 100 : null;
         const ly = crescimento(t.valor, t.valor1);
@@ -160,7 +160,7 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
           ["Clientes", inteiro(t.clientes)],
           ["Pedidos", inteiro(t.pedidos)],
           ["Mix", inteiro(t.produtos)],
-          ["Ticket médio", `R$ ${inteiro(t.ticket)}`],
+          ["Venda média", `R$ ${inteiro(t.vendaMedia)}`],
           [`vs ${ant}`, ly === null ? "sem base" : seta(ly)],
           [`vs ${mesAntNome}`, ma === null ? "sem base" : seta(ma)],
           [`Ano vs ${Number(p.fim.slice(0, 4)) - 1}`, anoC === null ? "sem base" : seta(anoC)],
@@ -172,14 +172,14 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
                 <span>
                   Meta de {mesLongo(p.ini)} · {filial} · {plural(t.gerentes, "gerente", "gerentes")} · {plural(t.vendedores, "vendedor", "vendedores")}
                 </span>
-                <span className={r.pilula}>Base: pedidos enviados</span>
+                <span className={r.pilula}>Base: faturado + aberto</span>
               </div>
               <div className={r.anelLinha}>
                 <Anel pct={temMeta ? (t.pct ?? 0) : 0} ritmo={ritmo} />
                 <div className={r.numeros}>
                   <div>
-                    <span>Realizado</span>
-                    <b className={r.grande}>R$ {inteiro(t.valor)}</b>
+                    <span>Faturado + aberto</span>
+                    <b className={r.grande}>R$ {inteiro(t.realizado)}</b>
                   </div>
                   <div className={r.dupla}>
                     <div>
@@ -188,7 +188,7 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
                     </div>
                     <div>
                       <span>{bateu ? "Acima" : "Falta (saldo)"}</span>
-                      <b style={{ color: bateu ? "#7fe3ae" : "#ffd38a" }}>{temMeta ? `R$ ${inteiro(Math.abs(t.meta - t.valor))}` : "–"}</b>
+                      <b style={{ color: bateu ? "#7fe3ae" : "#ffd38a" }}>{temMeta ? `R$ ${inteiro(Math.abs(t.saldo))}` : "–"}</b>
                     </div>
                   </div>
                 </div>
@@ -214,11 +214,11 @@ function CapaDiretoria({ nome, onAba }: { nome: string; onAba: (aba: AbaDiretori
               {temMeta && !bateu && p.diasRestantes > 0 && (
                 <div className={r.diaria}>
                   <span>Diária necessária</span>
-                  <b>R$ {inteiro(t.saldo / p.diasRestantes)}/dia</b>
+                  <b>R$ {inteiro(t.diaria ?? t.saldo / p.diasRestantes)}/dia</b>
                   <small>{plural(p.diasRestantes, "dia útil restante", "dias úteis restantes")}</small>
                 </div>
               )}
-              {bateu && <div className={r.bateu}>Meta batida! R$ {inteiro(t.valor - t.meta)} acima.</div>}
+              {bateu && <div className={r.bateu}>Meta batida! R$ {inteiro(t.realizado - t.meta)} acima.</div>}
               <dl className={r.indicadores}>
                 {indicadores.map(([n, x]) => (
                   <div key={n}>
@@ -607,7 +607,7 @@ function ConteudoRanking({ rk, dim }: { rk: Ranking; dim: Dim }) {
         ? [
             ["Com venda", inteiro(rk.linhas.length), "var(--texto)", "no período"],
             ["Top 10 na meta", top10Meta.length ? `${top10Bateu.length} de ${top10Meta.length}` : "–", "var(--verde)", "maiores vendas"],
-            ["Ticket médio", pedidos ? `R$ ${inteiro(rk.total.valor / pedidos)}` : "–", "var(--texto)", "por pedido"],
+            ["Venda média", rk.total.vendaMedia ? `R$ ${inteiro(rk.total.vendaMedia)}` : pedidos ? `R$ ${inteiro(rk.total.realizado / pedidos)}` : "–", "var(--texto)", "fat + aberto ÷ pedidos"],
           ]
         : [
             ["Batendo", comMeta.length ? `${batendo.length} de ${comMeta.length}` : "–", "var(--verde)", "≥ 100% da meta"],
@@ -696,10 +696,10 @@ function ConteudoRanking({ rk, dim }: { rk: Ranking; dim: Dim }) {
                   <span className={d.pos}>{i + 1}</span>
                   {nome(x)}
                 </span>
-                <b>{reais(x.valor)}</b>
+                <b>{reais(x.realizado)}</b>
               </div>
               <span className={fo.trilho} aria-hidden="true">
-                <i style={{ width: `${parcial ? 100 : Math.min(100, x.pct ?? (x.valor / Math.max(1, rk.linhas[0].valor)) * 100)}%`, background: cor }} />
+                <i style={{ width: `${parcial ? 100 : Math.min(100, x.pct ?? (x.realizado / Math.max(1, rk.linhas[0].realizado)) * 100)}%`, background: cor }} />
                 {x.pct !== null && !parcial && ritmo > 0 && <b style={{ left: `${ritmo}%` }} />}
               </span>
               <div className={fo.fornLinha}>
@@ -725,7 +725,7 @@ function ConteudoRanking({ rk, dim }: { rk: Ranking; dim: Dim }) {
         </button>
       )}
       <p className={v.dica}>
-        M = % da meta (pedidos enviados ÷ meta do período). T = tendência no ritmo atual. Barra = % da meta; ┃ = ritmo de hoje.
+        Valor = faturado + em aberto. M = % da meta (faturado + aberto ÷ meta, como na página Ritmo do BI). T = tendência no ritmo atual. Barra = % da meta; ┃ = ritmo de hoje. Crescimento e margem: pedidos enviados.
         {dim === "gerentes" ? " A meta do gerente é a soma da meta dos vendedores que venderam por ele no período." : ""}
       </p>
     </>
@@ -743,13 +743,13 @@ function Filiais({ rk, ant, ritmo }: { rk: Ranking; ant: string; ritmo: number }
         <b>Leitura</b>{" "}
         {maior && (
           <>
-            A {maior.nome} vende mais ({curto(maior.valor)}
+            A {maior.nome} vende mais ({curto(maior.realizado)}
             {maior.pct !== null ? `, ${porcento(maior.pct)} da meta, tendência ${porcento(maior.pctTendencia ?? 0)}` : ""}).{" "}
           </>
         )}
         {semMeta.length > 0 && (
           <>
-            <span className={fo.alerta}>{semMeta.map((x) => `${x.nome} (${curto(x.valor)} no período)`).join(", ")} sem meta cadastrada:</span> cadastrar a meta no ERP
+            <span className={fo.alerta}>{semMeta.map((x) => `${x.nome} (${curto(x.realizado)} no período)`).join(", ")} sem meta cadastrada:</span> cadastrar a meta no ERP
             permite acompanhar a tendência.{" "}
           </>
         )}
@@ -778,8 +778,8 @@ function Filiais({ rk, ant, ritmo }: { rk: Ranking; ant: string; ritmo: number }
             </span>
             <div className={d.mini4}>
               <div>
-                <span>Realizado</span>
-                <b>{curto(x.valor)}</b>
+                <span>Fat + aberto</span>
+                <b>{curto(x.realizado)}</b>
               </div>
               <div>
                 <span>Meta</span>

@@ -25,7 +25,7 @@
 
 const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 const CACHE_MINUTOS = 10;
-const VERSAO = 2; // muda quando a conta muda (invalida o cache antigo)
+const VERSAO = 3; // muda quando a conta muda (invalida o cache antigo). 3 = regras da página Ritmo do BI
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -186,31 +186,25 @@ const F = "VENDAS_RESUMO_FATURAMENTO";
 const M = "'353_CADASTRAR_META_DIARIA'";
 const T = "'1219_contas_areceber'";
 
-// Uma linha por vendedor com todos os indicadores da tela de Ritmo do BI, mais uma linha
-// com codusur = 0 que é a equipe inteira (usada no total: mix distinto e PMR da equipe).
+// Uma linha por vendedor com todos os indicadores da tela de Ritmo do BI.
+// rcas = null (diretoria): todos os vendedores que têm meta ou pedido no período (os que a Ritmo mostra).
 // As regras foram conferidas, coluna por coluna, com a página Ritmo do BELPACK_COMERCIAL:
 //   Faturado = medida [Vl Faturados _HTML] (venda faturada − devoluções − devoluções avulsas)
 //   PMR      = medida [Prazo Medio Receb. _HTML BELPACK]
 //   Desc     = (valor do pedido ÷ valor de tabela − 1); PTABELA do pedido já é o valor de tabela da linha
 //              inteira (não multiplicar pela quantidade)
-export function consultaVendedores(rcas, f, p) {
-  const lista = `{${rcas.join(", ")}}`;
-  // c = 0 → todos os vendedores da lista; senão só o vendedor c
-  const quem = (coluna) => `${coluna} IN ${lista} && (c = 0 || ${coluna} = c)`;
-  const ped = (extra = []) =>
-    [
-      quem(`${P}[CODUSUR]`),
-      `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
-      f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
-      f.fornecedor ? `${P}[CODFORNEC] = ${f.fornecedor}` : null,
-      `${P}[DATA] >= _ini && ${P}[DATA] <= _fim`,
-      ...extra,
-    ]
-      .filter(Boolean)
-      .join(", ");
+export function consultaVendedores(rcas, f, p, detalhe = !rcas) {
+  const quem = (coluna) => `${coluna} = c`;
+  const doPedido = [
+    `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
+    f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
+    f.fornecedor ? `${P}[CODFORNEC] = ${f.fornecedor}` : null,
+    `${P}[DATA] >= _ini && ${P}[DATA] <= _fim`,
+  ].filter(Boolean);
+  const ped = (extra = []) => [quem(`${P}[CODUSUR]`), ...doPedido, ...extra].join(", ");
   // Filtros pelas dimensões do modelo, do jeito que os segmentadores da página Ritmo filtram as medidas
   const dims = [
-    `FILTER(ALL(PCUSUARI[CODUSUR]), ${quem("PCUSUARI[CODUSUR]")})`,
+    `TREATAS({c}, PCUSUARI[CODUSUR])`,
     `FILTER(ALL(Calendario[Date]), Calendario[Date] >= _ini && Calendario[Date] <= _fim)`,
     `TREATAS({${f.tipos.join(", ")}}, CONDVENDA[Tipo Venda])`,
     f.filial ? `TREATAS({"${f.filial}"}, 'Nome Filial'[Cod])` : null,
@@ -218,7 +212,14 @@ export function consultaVendedores(rcas, f, p) {
   ]
     .filter(Boolean)
     .join(", ");
-  const meta = [quem(`${M}[CODUSUR]`), `${M}[DATA] >= _mi && ${M}[DATA] <= _mf`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean).join(", ");
+  const doMeta = [`${M}[DATA] >= _mi && ${M}[DATA] <= _mf`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean);
+  const meta = [quem(`${M}[CODUSUR]`), ...doMeta].join(", ");
+  // Quem entra: a lista de vendedores, ou (diretoria) todos com pedido ou meta no período
+  const linhas = rcas
+    ? `SELECTCOLUMNS({${rcas.join(", ")}}, "codusur", [Value])`
+    : `DISTINCT(UNION(
+      SELECTCOLUMNS(CALCULATETABLE(VALUES(${P}[CODUSUR]), ${doPedido.join(", ")}), "codusur", ${P}[CODUSUR]),
+      SELECTCOLUMNS(CALCULATETABLE(VALUES(${M}[CODUSUR]), ${[...doMeta, `${M}[VLVENDAPREV] > 0`].join(", ")}), "codusur", ${M}[CODUSUR])))`;
   const col = (nome, expr) => `"${nome}", VAR c = [codusur] RETURN ${expr}`;
   return `DEFINE
   VAR _ini = ${dataDax(p.ini)}
@@ -227,7 +228,7 @@ export function consultaVendedores(rcas, f, p) {
   VAR _mf = ${dataDax(p.mesFim)}
 EVALUATE
 ADDCOLUMNS(
-  SELECTCOLUMNS({${[...rcas, 0].join(", ")}}, "codusur", [Value]),
+  ${linhas},
   ${col("meta", `CALCULATE(SUM(${M}[VLVENDAPREV]), ${meta})`)},
   ${col("ped", `CALCULATE(SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), ${ped()})`)},
   ${col("tabela", `CALCULATE(SUM(${P}[PTABELA]), ${ped()})`)},
@@ -237,16 +238,24 @@ ADDCOLUMNS(
   ${col("mix", `CALCULATE(DISTINCTCOUNT(${P}[CODPROD]), ${ped()})`)},
   ${col("fat", `CALCULATE([Vl Faturados _HTML], ${dims})`)},
   ${col("pmr", `CALCULATE([Prazo Medio Receb. _HTML BELPACK], ${dims})`)},
-  ${col("cadastros", `CALCULATE(COUNTROWS(PCCLIENTE), ${quem("PCCLIENTE[CODUSUR1]")}, PCCLIENTE[DTCADASTRO] >= _ini && PCCLIENTE[DTCADASTRO] < _fim + 1)`)},
+  ${col("cadastros", `CALCULATE(COUNTROWS(PCCLIENTE), ${quem("PCCLIENTE[CODUSUR1]")}, PCCLIENTE[DTCADASTRO] >= _ini && PCCLIENTE[DTCADASTRO] < _fim + 1)`)},${
+    !detalhe
+      ? ""
+      : `
+  ${col("nome", `CALCULATE(MAX(PCUSUARI[NOME]), REMOVEFILTERS(), PCUSUARI[CODUSUR] = c)`)},
+  ${col("sup", `CALCULATE(MAX(${P}[CODSUPERVISOR]), ${ped()})`)},
+  ${col("ger", `CALCULATE(MAX(${P}[CODGERENTE]), ${ped()})`)},`
+  }
   "atualizado", MAX(Atualizacao[Data e Hora Certa])
 )`;
 }
 
-// Meta e venda de cada dia (somadas dos vendedores escolhidos): gráficos, dias úteis e último dia útil
+// Meta e venda de cada dia (somadas dos vendedores escolhidos): gráficos, dias úteis e último dia útil.
+// rcas = null: a empresa toda.
 export function consultaDias(rcas, f, p) {
-  const lista = `{${rcas.join(", ")}}`;
+  const lista = rcas ? `{${rcas.join(", ")}}` : null;
   const ped = [
-    `${P}[CODUSUR] IN ${lista}`,
+    lista ? `${P}[CODUSUR] IN ${lista}` : null,
     `${P}[DATA] = d`,
     `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
     f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
@@ -254,7 +263,7 @@ export function consultaDias(rcas, f, p) {
   ]
     .filter(Boolean)
     .join(", ");
-  const meta = [`${M}[CODUSUR] IN ${lista}`, `${M}[DATA] = d`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean).join(", ");
+  const meta = [lista ? `${M}[CODUSUR] IN ${lista}` : null, `${M}[DATA] = d`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean).join(", ");
   return `EVALUATE
 ADDCOLUMNS(
   CALENDAR(${dataDax(p.mesIni)}, ${dataDax(p.mesFim)}),
@@ -679,87 +688,104 @@ SUMMARIZECOLUMNS(${d.col},
 const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? 0 : Number(v));
 const r2 = (v) => Math.round(v * 100) / 100;
 
-export function montarRitmo({ linhasV, linhasD, nomes, carteiras = new Map(), f, p, hoje }) {
+// ---- Regras da página Ritmo do BI (as mesmas para vendedor, equipe, gerente, filial e empresa)
+// Calendário: dia útil = dia em que a EMPRESA tem meta (equipe sem meta também tem "faltam N dias").
+export function calendarioRitmo(linhasD, p) {
   const dias = linhasD
     .map((d) => ({ data: soDia(d.Date), meta: r2(num(d.meta)), realizado: r2(num(d.real)), util: num(d.metaEmpresa) > 0 }))
     .filter((d) => d.data)
     .sort((a, b) => (a.data < b.data ? -1 : 1));
-  // Dia útil = dia em que a empresa tem meta (como no BI: vale também para equipe sem meta)
   const uteis = dias.filter((d) => d.util);
   const passados = uteis.filter((d) => d.data <= p.fim);
-  const restantes = uteis.filter((d) => d.data > p.fim).length;
-  const ritmo = uteis.length ? passados.length / uteis.length : 0;
-  const ultimo = passados.at(-1) ?? null;
+  return { dias, uteis: uteis.length, passados: passados.length, restantes: uteis.length - passados.length, ultimo: passados.at(-1) ?? null };
+}
 
-  // Regras da página Ritmo do BI: a base do % é Faturado + Em aberto (não o pedido enviado);
-  // o saldo pode ficar negativo (passou da meta) e a diária é o saldo ÷ dias úteis que faltam.
-  const conta = ({ meta, ped, fat, aberto, pedidos, tabela }) => {
-    const fatAberto = r2(fat + aberto);
-    const saldo = r2(meta - fatAberto);
-    return {
-      fatAberto,
-      saldo,
-      diaria: restantes > 0 ? r2(saldo / restantes) : null,
-      pct: meta > 0 ? (fatAberto / meta) * 100 : null,
-      desconto: tabela > 0 ? (ped / tabela - 1) * 100 : null,
-      vendaMedia: pedidos > 0 ? r2(fatAberto / pedidos) : 0,
-      tendencia: passados.length > 0 ? r2((fatAberto / passados.length) * uteis.length) : fatAberto,
-    };
+// A base do % é Faturado + Em aberto (não o pedido enviado); o saldo pode ficar negativo (passou da meta)
+// e a diária é o saldo ÷ dias úteis que faltam. Venda média = Fat+Abe ÷ pedidos. Desc = pedido ÷ tabela − 1.
+function contaRitmo({ meta, ped, fat, aberto, pedidos, tabela }, cal) {
+  const fatAberto = r2(fat + aberto);
+  const saldo = r2(meta - fatAberto);
+  const tendencia = cal.passados > 0 ? r2((fatAberto / cal.passados) * cal.uteis) : fatAberto;
+  return {
+    fatAberto,
+    saldo,
+    diaria: cal.restantes > 0 ? r2(saldo / cal.restantes) : null,
+    pct: meta > 0 ? (fatAberto / meta) * 100 : null,
+    desconto: tabela > 0 ? (ped / tabela - 1) * 100 : null,
+    vendaMedia: pedidos > 0 ? r2(fatAberto / pedidos) : 0,
+    tendencia,
+    pctTendencia: meta > 0 ? (tendencia / meta) * 100 : null,
   };
-  const equipe = linhasV.find((l) => num(l.codusur) === 0) ?? {};
-  const vendedores = linhasV
-    .filter((l) => num(l.codusur) !== 0)
-    .map((l) => {
-      const codusur = num(l.codusur);
-      const v = {
-        meta: r2(num(l.meta)),
-        ped: r2(num(l.ped)),
-        fat: r2(num(l.fat)),
-        aberto: r2(num(l.aberto)),
-        pedidos: num(l.pedidos),
-        tabela: r2(num(l.tabela)),
-      };
-      return {
-        codusur,
-        nome: nomes.get(codusur) ?? `RCA ${codusur}`,
-        ...v,
-        ...conta(v),
-        cadastros: num(l.cadastros),
-        pmr: l.pmr === null || l.pmr === undefined ? null : num(l.pmr),
-        clientes: num(l.clientes),
-        carteira: carteiras.get(codusur) ?? 0,
-        mix: num(l.mix),
-      };
-    })
-    // Quem não tem carteira, meta nem pedido no período não aparece
-    // (como no BI: quem só teve devolução fica de fora da tabela e do total)
-    .filter((x) => x.carteira > 0 || x.meta > 0 || x.ped > 0)
-    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.fatAberto - a.fatAberto);
+}
 
-  // O total soma só quem o BI mostra: quem tem meta ou pedido no período
-  const doTotal = vendedores.filter((x) => x.meta > 0 || x.ped > 0);
+// Uma linha da consulta de vendedores -> números do vendedor
+export function linhaRitmo(l, cal) {
+  const v = { meta: r2(num(l.meta)), ped: r2(num(l.ped)), fat: r2(num(l.fat)), aberto: r2(num(l.aberto)), pedidos: num(l.pedidos), tabela: r2(num(l.tabela)) };
+  return {
+    codusur: num(l.codusur),
+    ...v,
+    ...contaRitmo(v, cal),
+    cadastros: num(l.cadastros),
+    pmr: l.pmr === null || l.pmr === undefined ? null : num(l.pmr),
+    clientes: num(l.clientes),
+    mix: num(l.mix),
+  };
+}
+
+// O BI só mostra (e só soma no total) quem tem meta ou pedido no período: quem só teve devolução fica de fora
+export const entraNoRitmo = (x) => x.meta > 0 || x.ped > 0;
+
+// Total de um grupo, como a linha "Total" da Ritmo: soma; PMR = média simples dos vendedores; mix = soma
+export function totalRitmo(lista, cal) {
+  const doTotal = lista.filter(entraNoRitmo);
   const soma = (k) => doTotal.reduce((s, x) => s + num(x[k]), 0);
   const comPmr = doTotal.filter((x) => x.pmr !== null);
-  const base = {
-    meta: r2(soma("meta")),
-    ped: r2(soma("ped")),
-    fat: r2(soma("fat")),
-    aberto: r2(soma("aberto")),
-    pedidos: soma("pedidos"),
-    tabela: soma("tabela"),
-  };
-  const total = {
+  const base = { meta: r2(soma("meta")), ped: r2(soma("ped")), fat: r2(soma("fat")), aberto: r2(soma("aberto")), pedidos: soma("pedidos"), tabela: soma("tabela") };
+  return {
     ...base,
-    ...conta(base),
+    ...contaRitmo(base, cal),
     cadastros: soma("cadastros"),
-    // Como no BI: PMR do total = média simples dos PMRs dos vendedores; mix do total = soma dos mix
     pmr: comPmr.length ? comPmr.reduce((s, x) => s + x.pmr, 0) / comPmr.length : null,
     clientes: soma("clientes"),
-    carteira: vendedores.reduce((s, x) => s + num(x.carteira), 0),
     mix: soma("mix"),
-    mixDistinto: num(equipe.mix), // produtos diferentes vendidos pela equipe (não aparece na Ritmo do BI)
+    vendedores: doTotal.length,
   };
-  const { meta } = base;
+}
+
+// Diretoria: a Ritmo da empresa (ou dos vendedores escolhidos), vendedor por vendedor, com equipe e gerente.
+// linhasD: reaproveita o calendário já buscado (ex.: uma consulta por filial).
+async function ritmoDaEmpresa(env, http, rcas, f, p, linhasD = null) {
+  const [linhasV, dias] = await Promise.all([powerBi(env, http, consultaVendedores(rcas, f, p, true)), linhasD ?? powerBi(env, http, consultaDias(rcas, f, p))]);
+  const cal = calendarioRitmo(dias, p);
+  const vendedores = linhasV
+    .map((l) => ({ ...linhaRitmo(l, cal), nome: String(l.nome ?? "").trim() || `RCA ${num(l.codusur)}`, sup: num(l.sup), ger: num(l.ger) }))
+    .filter(entraNoRitmo);
+  return { cal, linhasD: dias, vendedores, total: totalRitmo(vendedores, cal) };
+}
+
+// Junta os vendedores da Ritmo em grupos (equipe, gerente...): cada grupo com o total igual à linha "Total" do BI
+function agruparRitmo(vendedores, cal, chaveDe, nomeDe = () => "") {
+  const grupos = new Map();
+  for (const v of vendedores) {
+    const k = String(chaveDe(v) ?? "");
+    if (!k || k === "0") continue;
+    if (!grupos.has(k)) grupos.set(k, { nome: nomeDe(v, k), lista: [] });
+    grupos.get(k).lista.push(v);
+  }
+  return new Map([...grupos].map(([k, g]) => [k, { nome: g.nome, total: totalRitmo(g.lista, cal) }]));
+}
+
+export function montarRitmo({ linhasV, linhasD, nomes, carteiras = new Map(), f, p, hoje }) {
+  const cal = calendarioRitmo(linhasD, p);
+  const vendedores = linhasV
+    .map((l) => {
+      const x = linhaRitmo(l, cal);
+      return { ...x, nome: nomes.get(x.codusur) ?? (l.nome ? String(l.nome).trim() : `RCA ${x.codusur}`), carteira: carteiras.get(x.codusur) ?? 0 };
+    })
+    // Quem não tem carteira, meta nem pedido no período não aparece
+    .filter((x) => x.carteira > 0 || entraNoRitmo(x))
+    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.fatAberto - a.fatAberto);
+  const total = { ...totalRitmo(vendedores, cal), carteira: vendedores.reduce((s, x) => s + num(x.carteira), 0) };
   const atualizado = linhasV.map((l) => l.atualizado).filter(Boolean).sort().at(-1) ?? null;
 
   return {
@@ -767,17 +793,17 @@ export function montarRitmo({ linhasV, linhasD, nomes, carteiras = new Map(), f,
     periodo: {
       ...p,
       hoje,
-      diasUteis: uteis.length,
-      diasPassados: passados.length,
-      diasRestantes: restantes,
-      ritmo,
-      metaDiaria: uteis.length ? r2(meta / uteis.length) : 0,
+      diasUteis: cal.uteis,
+      diasPassados: cal.passados,
+      diasRestantes: cal.restantes,
+      ritmo: cal.uteis ? cal.passados / cal.uteis : 0,
+      metaDiaria: cal.uteis ? r2(total.meta / cal.uteis) : 0,
     },
     atualizado,
     total,
     vendedores,
-    dias,
-    ultimoDia: ultimo,
+    dias: cal.dias,
+    ultimoDia: cal.ultimo,
   };
 }
 
@@ -905,7 +931,46 @@ function periodoComUteis(p, l, hoje) {
 }
 const tendenciaDe = (valor, per) => (per.diasPassados > 0 && per.diasUteis > per.diasPassados ? r2((valor / per.diasPassados) * per.diasUteis) : valor);
 
-export function montarEmpresa({ l, p, hoje, margem }) {
+// Período com os dias úteis do calendário da Ritmo (dias com meta na empresa)
+const periodoDoCalendario = (p, cal, hoje) => ({ ...p, hoje, diasUteis: cal.uteis, diasPassados: cal.passados, diasRestantes: cal.restantes, ritmo: cal.uteis ? cal.passados / cal.uteis : 0 });
+
+// Números que a capa da diretoria mostra iguais à linha "TOTAL GERAL" da página Ritmo do BI
+function numerosDaRitmo(t) {
+  return {
+    realizado: t.fatAberto, // base do %: faturado + em aberto
+    ped: t.ped,
+    meta: t.meta,
+    pct: t.pct,
+    tendencia: t.tendencia,
+    pctTendencia: t.pctTendencia,
+    saldo: t.saldo,
+    diaria: t.diaria,
+    fat: t.fat,
+    aberto: t.aberto,
+    fatAberto: t.fatAberto,
+    desconto: t.desconto,
+    pmr: t.pmr,
+    cadastros: t.cadastros,
+    clientes: t.clientes,
+    pedidos: t.pedidos,
+    mix: t.mix,
+    vendaMedia: t.vendaMedia,
+  };
+}
+
+export function montarEmpresa({ l, p, hoje, margem, rt = null }) {
+  const montado = montarEmpresaPedidos({ l, p, hoje, margem });
+  if (!rt) return montado;
+  const r = numerosDaRitmo(rt.total);
+  return {
+    ...montado,
+    periodo: periodoDoCalendario(p, rt.cal, hoje),
+    total: { ...montado.total, ...r, produtos: r.mix, ticket: r.vendaMedia },
+  };
+}
+
+// Capa pelos pedidos enviados: crescimento (ano anterior, mês anterior), lucro, margem, clientes parados, pedidos abertos
+function montarEmpresaPedidos({ l, p, hoje, margem }) {
   const desde = soDia(l.desde);
   const comp = comparacoes(p, desde);
   const periodo = periodoComUteis(p, l, hoje);
@@ -991,46 +1056,60 @@ export function montarAno({ linhas, u, p, hoje, margem }) {
   };
 }
 
-export function montarRanking({ linhas, u, dim, p, hoje, margem }) {
+// Rankings da diretoria.
+//   Meta, % (faturado + aberto ÷ meta), tendência e os indicadores da Ritmo vêm de "rt" (as mesmas contas da
+//   página Ritmo do BI, agrupadas em "grupos"); crescimento, lucro e margem vêm dos pedidos enviados ("linhas").
+export function montarRanking({ linhas, u, dim, p, hoje, margem, rt = null, grupos = null }) {
   const desde = soDia(u.desde);
   const comp = comparacoes(p, desde);
-  const periodo = periodoComUteis(p, u, hoje);
+  const periodo = rt ? periodoDoCalendario(p, rt.cal, hoje) : periodoComUteis(p, u, hoje);
   const col = { gerentes: "CODGERENTE", filiais: "CODFILIAL", supervisores: "CODSUPERVISOR", vendedores: "CODUSUR" }[dim];
-  const linhasOk = linhas
-    .map((l) => {
-      const valor = r2(num(l.valor));
-      const meta = r2(num(l.meta));
+  const doPedido = new Map(linhas.map((l) => [String(l[col] ?? "").trim(), l]));
+  const codigos = grupos ? [...grupos.keys()] : [...doPedido.keys()];
+  const linhasOk = codigos
+    .map((cod) => {
+      const l = doPedido.get(cod) ?? {};
+      const g = grupos?.get(cod) ?? null;
+      const valor = r2(num(l.valor)); // pedidos enviados: base do crescimento, do lucro e da margem
       const custo = num(l.custo);
-      const tendencia = tendenciaDe(valor, periodo);
+      const meta = g ? g.total.meta : r2(num(l.meta));
+      const tendencia = g ? g.total.tendencia : tendenciaDe(valor, periodo);
       return {
-        cod: String(l[col] ?? "").trim(),
-        nome: String(l.nome ?? "").trim(),
+        cod,
+        nome: String(l.nome ?? "").trim() || String(g?.nome ?? "").trim(),
         valor,
-        meta,
-        pct: meta > 0 ? (valor / meta) * 100 : null,
-        tendencia,
-        pctTendencia: meta > 0 ? (tendencia / meta) * 100 : null,
         valor1: comp.temMesmoPeriodo ? r2(num(l.valor1)) : null,
-        clientes: num(l.clientes),
-        pedidos: num(l.pedidos),
-        vendedores: num(l.vendedores),
         lucro: margem ? r2(valor - custo) : null,
         margem: margem ? margemDe(valor, custo) : null,
         ano: r2(num(l.ano)),
         ano1: comp.temAno ? r2(num(l.ano1)) : null,
+        ...(g
+          ? { ...numerosDaRitmo(g.total), vendedores: g.total.vendedores }
+          : {
+              realizado: valor,
+              meta,
+              pct: meta > 0 ? (valor / meta) * 100 : null,
+              tendencia,
+              pctTendencia: meta > 0 ? (tendencia / meta) * 100 : null,
+              clientes: num(l.clientes),
+              pedidos: num(l.pedidos),
+              vendedores: num(l.vendedores),
+            }),
       };
     })
-    .filter((x) => x.cod && (x.valor > 0 || x.meta > 0))
+    .filter((x) => x.cod && x.cod !== "0" && (grupos ? entraNoRitmo(x) : x.valor > 0 || x.meta > 0))
     .map((x) => ({ ...x, nome: x.nome || `${dim === "filiais" ? "Filial" : "Código"} ${x.cod}` }))
     // Como no desenho: supervisores pela % da meta (quem tem meta primeiro);
-    // gerentes, filiais e vendedores pela maior venda
+    // gerentes, filiais e vendedores pela maior venda (faturado + aberto)
     .sort((a, b) =>
-      dim === "supervisores" ? (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.valor - a.valor : b.valor - a.valor,
+      dim === "supervisores" ? (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.realizado - a.realizado : b.realizado - a.realizado,
     );
   const soma = (k) => linhasOk.reduce((s, x) => s + num(x[k]), 0);
   const valor = r2(soma("valor"));
-  const meta = r2(soma("meta"));
   const custoTotal = margem ? linhasOk.reduce((s, x) => s + (x.valor - (x.lucro ?? 0)), 0) : 0;
+  // Total = a empresa (TOTAL GERAL da Ritmo), não a soma das linhas (um vendedor pode aparecer em 2 filiais)
+  const geral = rt ? numerosDaRitmo(rt.total) : { realizado: valor, meta: r2(soma("meta")) };
+  const meta = geral.meta;
   return {
     hoje,
     desde,
@@ -1039,10 +1118,10 @@ export function montarRanking({ linhas, u, dim, p, hoje, margem }) {
     comparar: { mesmoPeriodo: comp.temMesmoPeriodo, ano: comp.temAno, ini1: comp.c.ini1, fim1: comp.c.fim1 },
     atualizado: u.atualizado ?? null,
     total: {
+      ...geral,
       valor,
-      meta,
-      pct: meta > 0 ? (valor / meta) * 100 : null,
-      tendencia: tendenciaDe(valor, periodo),
+      pct: rt ? geral.pct : meta > 0 ? (valor / meta) * 100 : null,
+      tendencia: rt ? geral.tendencia : tendenciaDe(valor, periodo),
       valor1: comp.temMesmoPeriodo ? r2(soma("valor1")) : null,
       margem: margem ? margemDe(valor, custoTotal) : null,
     },
@@ -1139,14 +1218,35 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     if (DIRETORIA.includes(acao)) {
       let resposta;
       if (acao === "empresa") {
-        const [l] = await powerBi(env, http, consultaEmpresa(rcas, f, p, margem));
-        resposta = montarEmpresa({ l: l ?? {}, p, hoje, margem });
+        const [[l], rt] = await Promise.all([powerBi(env, http, consultaEmpresa(rcas, f, p, margem)), ritmoDaEmpresa(env, http, rcas, f, p)]);
+        resposta = montarEmpresa({ l: l ?? {}, p, hoje, margem, rt });
       } else if (acao === "ano") {
         const [linhas, [u]] = await Promise.all([powerBi(env, http, consultaAno(rcas, f, p, margem)), powerBi(env, http, consultaUteis(rcas, f, p))]);
         resposta = montarAno({ linhas, u: u ?? {}, p, hoje, margem });
       } else {
-        const [linhas, [u]] = await Promise.all([powerBi(env, http, consultaRanking(acao, rcas, f, p, margem)), powerBi(env, http, consultaUteis(rcas, f, p))]);
-        resposta = montarRanking({ linhas, u: u ?? {}, dim: acao, p, hoje, margem });
+        const [linhas, [u], rt] = await Promise.all([
+          powerBi(env, http, consultaRanking(acao, rcas, f, p, margem)),
+          powerBi(env, http, consultaUteis(rcas, f, p)),
+          ritmoDaEmpresa(env, http, rcas, f, p),
+        ]);
+        let grupos;
+        if (acao === "vendedores") {
+          grupos = new Map(rt.vendedores.map((v) => [String(v.codusur), { nome: v.nome, total: { ...totalRitmo([v], rt.cal), pmr: v.pmr } }]));
+        } else if (acao === "supervisores") {
+          // Equipe do vendedor = a mesma do app (bigo_rcas), que é a da página Ritmo; senão a do pedido
+          const [eq, ns] = await Promise.all([banco(env, http, "bigo_rcas?select=codusur,codsupervisor"), banco(env, http, "bigo_equipes?select=codsupervisor,nome")]);
+          const equipeDe = new Map((eq ?? []).map((r) => [num(r.codusur), num(r.codsupervisor)]));
+          const nomeEquipe = new Map((ns ?? []).map((r) => [String(r.codsupervisor), r.nome]));
+          grupos = agruparRitmo(rt.vendedores, rt.cal, (v) => equipeDe.get(v.codusur) || v.sup, (v, k) => nomeEquipe.get(k) ?? "");
+        } else if (acao === "gerentes") {
+          grupos = agruparRitmo(rt.vendedores, rt.cal, (v) => v.ger);
+        } else {
+          // Filiais: a Ritmo de novo com o filtro de cada filial (um vendedor pode vender em mais de uma)
+          const filiais = [...new Set(linhas.map((l) => String(l.CODFILIAL ?? "").trim()).filter((x) => /^\d+$/.test(x)))];
+          const porFilial = await Promise.all(filiais.map((cod) => ritmoDaEmpresa(env, http, rcas, { ...f, filial: String(Number(cod)) }, p, rt.linhasD)));
+          grupos = new Map(filiais.map((cod, i) => [cod, { nome: "", total: porFilial[i].total }]));
+        }
+        resposta = montarRanking({ linhas, u: u ?? {}, dim: acao, p, hoje, margem, rt, grupos });
       }
       await gravarCache(env, http, chave, resposta, agora);
       return { status: 200, json: resposta };

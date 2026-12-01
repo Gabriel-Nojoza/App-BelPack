@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, DollarSign, FileText, Gauge, Package, Receipt, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { moeda } from "@/lib/formato";
+import { buscarRitmo, FILTROS_PADRAO, type Ritmo } from "@/lib/ritmo";
 import Esqueleto from "./Esqueleto";
 import styles from "./capa.module.css";
 
@@ -94,6 +95,18 @@ const projecao = (l: LinhaCapa) =>
 export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitura = false }: Props) {
   const [linhas, setLinhas] = useState<LinhaCapa[] | null>(null);
   const [erro, setErro] = useState(false);
+  // Meta do mês pelas regras da página Ritmo do BI (faturado + aberto ÷ meta). undefined = carregando; null = falhou
+  const [bi, setBi] = useState<Ritmo | null | undefined>(undefined);
+
+  useEffect(() => {
+    let vivo = true;
+    buscarRitmo(FILTROS_PADRAO, somenteLeitura && codusur ? codusur : undefined)
+      .then((r) => vivo && setBi(r))
+      .catch(() => vivo && setBi(null));
+    return () => {
+      vivo = false;
+    };
+  }, [papel, codusur, somenteLeitura]);
 
   useEffect(() => {
     supabase.rpc("bigo_resumo_capa").then(({ data, error }) => {
@@ -115,7 +128,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
   const primeiroNome = nome.split(/\s+/)[0];
   const mes = new Date().toLocaleDateString("pt-BR", { month: "long" });
 
-  if (linhas === null) {
+  if (linhas === null || bi === undefined) {
     return (
       <section className={styles.capa}>
         <Esqueleto linhas={1} altura={60} />
@@ -129,11 +142,14 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
   const daEquipe = linhas.filter((l) => l.clientes > 0 || l.meta_mes > 0);
   const base = papel === "vendedor" ? linhas.filter((l) => l.codusur === codusur) : daEquipe;
   const soma = (k: keyof LinhaCapa) => base.reduce((s, l) => s + (Number(l[k]) || 0), 0);
-  const meta = soma("meta_mes");
-  const realizado = soma("realizado_mes");
+  // Com o BI: os números da página Ritmo (mês até ontem). Sem o BI: o resumo do banco (pedidos enviados).
+  const rt = bi?.total;
+  const meta = rt ? rt.meta : soma("meta_mes");
+  const realizado = rt ? rt.fatAberto : soma("realizado_mes");
   const percentual = meta > 0 ? (realizado / meta) * 100 : 0;
-  const diasUteis = Math.max(0, ...base.map((l) => l.dias_uteis));
-  const diasPassados = Math.max(0, ...base.map((l) => l.dias_decorridos));
+  const diasUteis = bi ? bi.periodo.diasUteis : Math.max(0, ...base.map((l) => l.dias_uteis));
+  const diasPassados = bi ? bi.periodo.diasPassados : Math.max(0, ...base.map((l) => l.dias_decorridos));
+  const baseMeta = rt ? "faturado + aberto" : "pedidos enviados";
   const ritmoHoje = diasUteis > 0 ? diasPassados / diasUteis : 0;
   const atualizacao = base.reduce<string | null>(
     (maior, l) => (l.atualizado_em && (!maior || l.atualizado_em > maior) ? l.atualizado_em : maior),
@@ -147,9 +163,15 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
   const clientesVencidos = soma("clientes_vencidos");
   const valorVencido = soma("valor_vencido");
   const titulos7d = soma("titulos_7d");
-  const abaixo = daEquipe
-    .filter((l) => l.meta_mes > 0 && l.dias_decorridos > 0 && l.realizado_mes / l.meta_mes < ritmo(l))
-    .sort((a, b) => a.realizado_mes / a.meta_mes - b.realizado_mes / b.meta_mes);
+  const abaixo: { nome: string; pct: number }[] = bi
+    ? bi.vendedores
+        .filter((v) => v.meta > 0 && v.pct !== null && diasPassados > 0 && v.pct / 100 < diasPassados / Math.max(1, diasUteis))
+        .map((v) => ({ nome: v.nome, pct: v.pct ?? 0 }))
+        .sort((a, b) => a.pct - b.pct)
+    : daEquipe
+        .filter((l) => l.meta_mes > 0 && l.dias_decorridos > 0 && l.realizado_mes / l.meta_mes < ritmo(l))
+        .map((l) => ({ nome: l.nome, pct: (l.realizado_mes / l.meta_mes) * 100 }))
+        .sort((a, b) => a.pct - b.pct);
 
   const avisos: { texto: string; detalhe?: string }[] = [];
   if (papel === "supervisor" && abaixo.length > 0) {
@@ -157,7 +179,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
       texto: `${plural(abaixo.length, "vendedor abaixo", "vendedores abaixo")} do ritmo`,
       detalhe: abaixo
         .slice(0, 3)
-        .map((l) => `${l.nome.split(/\s+/)[0]} ${pct((l.realizado_mes / l.meta_mes) * 100)}`)
+        .map((l) => `${l.nome.split(/\s+/)[0]} ${pct(l.pct)}`)
         .join(" · "),
     });
   }
@@ -179,8 +201,8 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
     eu?.ultimo_dia && eu.meta_ultimo_dia
       ? { nome: nomeDoDia(eu.ultimo_dia), pct: ((eu.realizado_ultimo_dia ?? 0) / eu.meta_ultimo_dia) * 100 }
       : null;
-  const projetado = base.reduce((s, l) => s + projecao(l), 0);
-  const falta = meta - realizado;
+  const projetado = rt ? rt.tendencia : base.reduce((s, l) => s + projecao(l), 0);
+  const falta = rt ? rt.saldo : meta - realizado;
   const diasRestantes = Math.max(0, diasUteis - diasPassados);
 
   const clientes = soma("clientes");
@@ -211,7 +233,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
       ) : (
         <div className={styles.meta}>
           <div className={styles.metaTopo}>
-            <span>{papel === "vendedor" ? `Meta de ${mes} · pedidos enviados` : `Meta da equipe em ${mes}`}</span>
+            <span>{papel === "vendedor" ? `Meta de ${mes} · ${baseMeta}` : `Meta da equipe em ${mes} · ${baseMeta}`}</span>
             <strong>{meta > 0 ? pct(percentual) : "–"}</strong>
           </div>
           <div className={styles.trilho} aria-hidden="true">
@@ -242,7 +264,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
             </>
           ) : (
             <p className={styles.metaRodape}>
-              Sem meta cadastrada em {mes}. Pedidos enviados no mês: {reais(realizado)}.
+              Sem meta cadastrada em {mes}. {rt ? "Faturado + aberto" : "Pedidos enviados"} no mês: {reais(realizado)}.
             </p>
           )}
         </div>

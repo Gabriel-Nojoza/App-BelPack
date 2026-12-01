@@ -157,11 +157,19 @@ export type Empresa = {
   comparar: Comparar & { mesAnterior: boolean };
   atualizado: string | null;
   total: {
-    valor: number;
+    valor: number; // pedidos enviados (base do crescimento, do lucro e da margem)
+    realizado: number; // faturado + em aberto: base do % da meta, como na página Ritmo do BI
+    ped: number;
     meta: number;
-    pct: number | null;
+    pct: number | null; // faturado + aberto ÷ meta
     tendencia: number;
-    saldo: number;
+    pctTendencia: number | null;
+    saldo: number; // meta − (faturado + aberto); negativo = passou da meta
+    diaria: number | null;
+    pmr: number | null;
+    cadastros: number;
+    mix: number;
+    vendaMedia: number;
     valor1: number | null; // mesmo período do ano anterior
     mesAnt: number | null; // mesmos dias do mês anterior
     ano: number;
@@ -202,7 +210,13 @@ export type AnoDiretoria = {
 export type LinhaRanking = {
   cod: string;
   nome: string;
-  valor: number;
+  valor: number; // pedidos enviados (base do crescimento, do lucro e da margem)
+  realizado: number; // faturado + em aberto: base do % da meta (página Ritmo do BI)
+  fat?: number;
+  aberto?: number;
+  desconto?: number | null;
+  pmr?: number | null;
+  mix?: number;
   meta: number;
   pct: number | null;
   tendencia: number;
@@ -223,7 +237,7 @@ export type Ranking = {
   periodo: PeriodoForn;
   comparar: Comparar;
   atualizado: string | null;
-  total: { valor: number; meta: number; pct: number | null; tendencia: number; valor1: number | null; margem: number | null };
+  total: { valor: number; realizado: number; meta: number; pct: number | null; tendencia: number; valor1: number | null; margem: number | null; vendaMedia?: number };
   linhas: LinhaRanking[];
 };
 
