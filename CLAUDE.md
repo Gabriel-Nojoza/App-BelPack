@@ -10,7 +10,6 @@ robô SOLUCAO-N8N já é Contribuidor; passo 4 pendente). Ver NOTAS.md do projet
 2. Trocar o Power BI pelo do cliente (print em `referencias\power-bi-workspace.png`):
    - Workspace: **BOT BELPACK MODELO** — id `9be2e484-5b9b-4230-803b-4af37d70db9d`
    - Modelo semântico (dataset): **BELPACK_COMERCIAL** — id `81072f35-ee69-490e-97bc-b0fbf94da787`
-     (abrir o modelo no Power BI e copiar da barra de endereço).
    - O robô (service principal) precisa ter acesso a esse workspace.
 3. Trocar o logo da barra do topo (o quadradinho ao lado de "BIGO") pelo logo da BelPack:
    `referencias\logo-belpack-original.png`.
