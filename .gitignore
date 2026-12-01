@@ -43,3 +43,6 @@ next-env.d.ts
 # dados reais de clientes (piloto) - nunca vai para o git
 /supabase/piloto/
 /supabase/local/
+
+# pasta temporária da Supabase CLI (npm run publicar)
+supabase/.temp/
