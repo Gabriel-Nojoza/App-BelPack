@@ -49,7 +49,7 @@ export default function Login() {
 
     // 2) Confere se essa pessoa tem acesso ao app (tem perfil e está ativa).
     const { data: perfil } = await supabase
-      .from("fca_perfis")
+      .from("bigo_perfis")
       .select("ativo")
       .eq("id", data.user.id)
       .maybeSingle();

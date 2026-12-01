@@ -7,7 +7,7 @@ import { moeda } from "@/lib/formato";
 import Esqueleto from "./Esqueleto";
 import styles from "./capa.module.css";
 
-// Uma linha por vendedor (função fca_resumo_capa do banco).
+// Uma linha por vendedor (função bigo_resumo_capa do banco).
 type LinhaCapa = {
   codusur: number;
   nome: string;
@@ -96,7 +96,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
   const [erro, setErro] = useState(false);
 
   useEffect(() => {
-    supabase.rpc("fca_resumo_capa").then(({ data, error }) => {
+    supabase.rpc("bigo_resumo_capa").then(({ data, error }) => {
       if (error) {
         setErro(true);
         setLinhas([]);

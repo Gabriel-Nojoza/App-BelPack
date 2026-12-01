@@ -44,8 +44,8 @@ export default function TelaClientes({ onFicha, codusur }: Props) {
   useEffect(() => {
     const hoje = hojeISO();
     Promise.all([
-      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, cidade, telefone, ultima_compra, media_mensal, disponivel, bloqueado", "codcli", doVendedor(codusur)),
-      buscarTudo<Titulo>("fca_titulos", "codcli, valor, vencimento", "vencimento", doVendedor(codusur)),
+      buscarTudo<Cliente>("bigo_clientes", "codcli, nome, fantasia, cidade, telefone, ultima_compra, media_mensal, disponivel, bloqueado", "codcli", doVendedor(codusur)),
+      buscarTudo<Titulo>("bigo_titulos", "codcli, valor, vencimento", "vencimento", doVendedor(codusur)),
     ])
       .then(([c, t]) => {
         setClientes(c.map((x) => ({ ...x, media_mensal: Number(x.media_mensal ?? 0), disponivel: Number(x.disponivel) })));

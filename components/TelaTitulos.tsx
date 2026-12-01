@@ -45,9 +45,9 @@ export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: nu
 
   useEffect(() => {
     Promise.all([
-      buscarTudo<Titulo>("fca_titulos", "codcli, cliente, duplicata, prestacao, valor, vencimento, cobranca, numnota", "vencimento", doVendedor(codusur)),
+      buscarTudo<Titulo>("bigo_titulos", "codcli, cliente, duplicata, prestacao, valor, vencimento, cobranca, numnota", "vencimento", doVendedor(codusur)),
       buscarTudo<Cliente>(
-        "fca_clientes",
+        "bigo_clientes",
         "codcli, nome, fantasia, cidade, telefone, limite, em_aberto, credito, disponivel, bloqueado",
         "codcli",
         doVendedor(codusur),

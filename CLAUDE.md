@@ -15,6 +15,11 @@ robô SOLUCAO-N8N já é Contribuidor; passo 4 pendente). Ver NOTAS.md do projet
    `referencias\logo-belpack-original.png`.
 4. Banco: novo projeto Supabase para a BelPack (não usar o "Portifolio" da demo).
 
+## Decisão (01/12/2026): BelPack é a base do produto BIGO
+- As tabelas e funções do banco usam o prefixo **`bigo_`** (antes `fca_`, herança do 1º cliente).
+  O produto é o BIGO; FCA foi só o primeiro cliente. Próximos clientes saem DESTE código, não da demo.
+- A FCA (congelada) e a demo continuam com `fca_`.
+
 ## Regras
 - Responder em português do Brasil, de forma didática. O Gabriel não lê inglês.
 - **Não mexer** em `C:\Users\gabri\fca` (congelado) nem em `C:\Users\gabri\solucao-demo` (só copiar dele).

@@ -88,7 +88,7 @@ async function quemChamou(env, http, authorization) {
   });
   if (!r.ok) throw new ErroDoUsuario("Sua sessão expirou. Saia e entre de novo.");
   const usuario = await r.json();
-  const [perfil] = await banco(env, http, `fca_perfis?select=id,papel,ativo&id=eq.${usuario.id}`);
+  const [perfil] = await banco(env, http, `bigo_perfis?select=id,papel,ativo&id=eq.${usuario.id}`);
   if (!perfil || !perfil.ativo || perfil.papel !== "aprovador") {
     throw new ErroDoUsuario("Só a aprovação pode gerenciar os vendedores.");
   }
@@ -232,7 +232,7 @@ async function listar(env, http) {
   const perfis = await banco(
     env,
     http,
-    "fca_perfis?select=*&papel=in.(vendedor,supervisor)&order=nome",
+    "bigo_perfis?select=*&papel=in.(vendedor,supervisor)&order=nome",
   );
   const usuarios = await chamar(env, http, "/auth/v1/admin/users?page=1&per_page=1000");
   if (!usuarios.ok) throw new Error(`Não consegui ler os logins (${usuarios.status}).`);
@@ -241,7 +241,7 @@ async function listar(env, http) {
   const vendedores = [];
   const supervisores = [];
   const temSupervisor = perfis.some((p) => p.papel === "supervisor");
-  const equipes = temSupervisor ? await banco(env, http, "fca_equipes?select=codsupervisor,nome") : [];
+  const equipes = temSupervisor ? await banco(env, http, "bigo_equipes?select=codsupervisor,nome") : [];
   const nomeDaEquipe = new Map(equipes.map((e) => [e.codsupervisor, e.nome]));
 
   for (const p of perfis) {
@@ -255,13 +255,13 @@ async function listar(env, http) {
       criado_em: p.criado_em,
     };
     if (p.papel === "vendedor") {
-      vendedores.push({ ...comum, codusur: p.codusur, clientes: await contar(env, http, `fca_clientes?select=codcli&codusur=eq.${p.codusur}`) });
+      vendedores.push({ ...comum, codusur: p.codusur, clientes: await contar(env, http, `bigo_clientes?select=codcli&codusur=eq.${p.codusur}`) });
     } else {
       supervisores.push({
         ...comum,
         codsupervisor: p.codsupervisor,
         equipe: nomeDaEquipe.get(p.codsupervisor) ?? `Equipe ${p.codsupervisor}`,
-        vendedores: await contar(env, http, `fca_rcas?select=codusur&codsupervisor=eq.${p.codsupervisor}&ativo=eq.true`),
+        vendedores: await contar(env, http, `bigo_rcas?select=codusur&codsupervisor=eq.${p.codsupervisor}&ativo=eq.true`),
       });
     }
   }
@@ -284,7 +284,7 @@ async function listarEquipes(env, http) {
   );
   const clientes = await powerBi(env, http, `EVALUATE SUMMARIZECOLUMNS(PCCLIENTE[CODUSUR1], "n", COUNTROWS(PCCLIENTE))`);
   const clientesDoRca = new Map(clientes.map((c) => [c.CODUSUR1, c.n]));
-  const jaTem = await banco(env, http, "fca_perfis?select=codsupervisor,nome,ativo&papel=eq.supervisor");
+  const jaTem = await banco(env, http, "bigo_perfis?select=codsupervisor,nome,ativo&papel=eq.supervisor");
   const acessoDaEquipe = new Map(jaTem.map((p) => [p.codsupervisor, { nome: p.nome, ativo: p.ativo }]));
 
   const lista = equipes.map((e) => {
@@ -306,7 +306,7 @@ async function listarEquipes(env, http) {
 async function buscarRca(env, http, corpo) {
   const codusur = validarRca(corpo.codusur);
   const dados = await dadosDoRca(env, http, codusur);
-  const [jaTem] = await banco(env, http, `fca_perfis?select=nome,ativo&codusur=eq.${codusur}&papel=eq.vendedor`);
+  const [jaTem] = await banco(env, http, `bigo_perfis?select=nome,ativo&codusur=eq.${codusur}&papel=eq.vendedor`);
   return { ...dados, ja_tem_acesso: jaTem ? { nome: jaTem.nome, ativo: jaTem.ativo } : null };
 }
 
@@ -315,7 +315,7 @@ async function criar(env, http, corpo) {
   const email = validarEmail(corpo.email);
   const senha = validarSenha(corpo.senha);
 
-  const [jaTem] = await banco(env, http, `fca_perfis?select=id,ativo&codusur=eq.${codusur}&papel=eq.vendedor`);
+  const [jaTem] = await banco(env, http, `bigo_perfis?select=id,ativo&codusur=eq.${codusur}&papel=eq.vendedor`);
   if (jaTem) {
     throw new ErroDoUsuario(
       jaTem.ativo
@@ -338,7 +338,7 @@ async function criarSupervisor(env, http, corpo) {
   const email = validarEmail(corpo.email);
   const senha = validarSenha(corpo.senha);
 
-  const [jaTem] = await banco(env, http, `fca_perfis?select=id,nome,ativo&codsupervisor=eq.${codsupervisor}&papel=eq.supervisor`);
+  const [jaTem] = await banco(env, http, `bigo_perfis?select=id,nome,ativo&codsupervisor=eq.${codsupervisor}&papel=eq.supervisor`);
   if (jaTem) {
     throw new ErroDoUsuario(
       jaTem.ativo
@@ -378,7 +378,7 @@ async function criarLogin(env, http, { email, senha, perfil }) {
 
   // 2) Liga o login ao perfil. Se falhar, desfaz o login para não sobrar "login sem perfil".
   try {
-    await banco(env, http, "fca_perfis", {
+    await banco(env, http, "bigo_perfis", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ id, ...perfil }),
@@ -406,7 +406,7 @@ async function criarLogin(env, http, { email, senha, perfil }) {
 
 // A aprovadora só mexe em acessos de vendedor e de supervisor (nunca de outra aprovadora)
 async function perfilGerenciavel(env, http, id) {
-  const [perfil] = await banco(env, http, `fca_perfis?select=papel&id=eq.${id}`);
+  const [perfil] = await banco(env, http, `bigo_perfis?select=papel&id=eq.${id}`);
   if (!perfil || !["vendedor", "supervisor"].includes(perfil.papel)) throw new ErroDoUsuario("Acesso não encontrado.");
   return perfil;
 }
@@ -416,7 +416,7 @@ async function ativar(env, http, corpo, quem) {
   if (id === quem) throw new ErroDoUsuario("Você não pode desativar o seu próprio acesso.");
   await perfilGerenciavel(env, http, id);
   const ativo = corpo.ativo === true;
-  await banco(env, http, `fca_perfis?id=eq.${id}`, {
+  await banco(env, http, `bigo_perfis?id=eq.${id}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ ativo }),

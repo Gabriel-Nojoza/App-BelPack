@@ -6,9 +6,9 @@
 //   1. pergunta ao Power BI a hora da última atualização (tabela Atualizacao);
 //   2. se a hora mudou (ou entrou vendedor/supervisor novo no app), copia a
 //      carteira de TODOS os vendedores que têm login e de todos os vendedores
-//      das equipes que têm supervisor com login, para a tabela fca_clientes;
-//      junto, copia as equipes (fca_equipes) e os vendedores (fca_rcas);
-//   3. grava o resultado em fca_sincronizacoes e avisa o n8n (Telegram).
+//      das equipes que têm supervisor com login, para a tabela bigo_clientes;
+//      junto, copia as equipes (bigo_equipes) e os vendedores (bigo_rcas);
+//   3. grava o resultado em bigo_sincronizacoes e avisa o n8n (Telegram).
 //   Se o Power BI ficar mais de 6 horas sem atualizar no horário comercial,
 //   manda um alerta (no máximo um a cada 6 horas).
 //
@@ -113,7 +113,7 @@ async function banco(env, http, caminho, opcoes = {}) {
 }
 
 function registrar(env, http, linha) {
-  return banco(env, http, "fca_sincronizacoes", {
+  return banco(env, http, "bigo_sincronizacoes", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify(linha),
@@ -345,20 +345,20 @@ export async function copiarCapa(env, http, pbi, { lista, pbiIso, agora, pedidos
   );
 
   // Troca o que havia destes vendedores pelo que veio agora
-  await banco(env, http, `fca_vendas_dia?${filtro.rest}&data=gte.${primeiroDia}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-  await gravarEmLotes(env, http, "fca_vendas_dia", [...dias.values()].filter((d) => Number.isInteger(d.codusur) && d.data));
+  await banco(env, http, `bigo_vendas_dia?${filtro.rest}&data=gte.${primeiroDia}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  await gravarEmLotes(env, http, "bigo_vendas_dia", [...dias.values()].filter((d) => Number.isInteger(d.codusur) && d.data));
 
-  await banco(env, http, `fca_pedidos?${filtro.rest}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-  await gravarEmLotes(env, http, "fca_pedidos", pedidos.map((p) => ({ ...p, atualizado_em: pbiIso })));
+  await banco(env, http, `bigo_pedidos?${filtro.rest}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  await gravarEmLotes(env, http, "bigo_pedidos", pedidos.map((p) => ({ ...p, atualizado_em: pbiIso })));
 
-  await banco(env, http, `fca_produtos_parados?${filtro.rest}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-  await gravarEmLotes(env, http, "fca_produtos_parados", produtosParados);
+  await banco(env, http, `bigo_produtos_parados?${filtro.rest}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  await gravarEmLotes(env, http, "bigo_produtos_parados", produtosParados);
 
-  await banco(env, http, `fca_titulos?${filtro.rest}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  await banco(env, http, `bigo_titulos?${filtro.rest}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
   await gravarEmLotes(
     env,
     http,
-    "fca_titulos",
+    "bigo_titulos",
     titulos
       .filter((t) => Number.isInteger(t.codusur) && Number.isInteger(t.codcli) && t.vencimento)
       .map((t) => ({
@@ -403,7 +403,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     }
 
     // 1) Quem tem login no app: vendedores (pelo RCA) e supervisores (pela equipe)
-    const perfis = await banco(env, http, "fca_perfis?select=papel,codusur,codsupervisor&ativo=eq.true&papel=in.(vendedor,supervisor)");
+    const perfis = await banco(env, http, "bigo_perfis?select=papel,codusur,codsupervisor&ativo=eq.true&papel=in.(vendedor,supervisor)");
     const equipesComSupervisor = new Set(perfis.filter((p) => p.papel === "supervisor").map((p) => p.codsupervisor));
 
     // 2) Hora da última atualização do Power BI (e desde quando ele guarda vendas)
@@ -451,7 +451,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     const [ultima] = await banco(
       env,
       http,
-      "fca_sincronizacoes?select=pbi_atualizado_em,rcas&status=eq.ok&order=iniciado_em.desc&limit=1",
+      "bigo_sincronizacoes?select=pbi_atualizado_em,rcas&status=eq.ok&order=iniciado_em.desc&limit=1",
     );
     const jaCopiado =
       ultima && new Date(ultima.pbi_atualizado_em).getTime() === new Date(pbiIso).getTime() && mesmaLista(ultima.rcas, rcas);
@@ -462,7 +462,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       const horaLocal = Number(agora.toLocaleString("en-US", { timeZone: "America/Fortaleza", hour: "numeric", hourCycle: "h23" }));
       if (horasParado > HORAS_ALERTA && horaLocal >= 8 && horaLocal < 19) {
         const desde = new Date(agora.getTime() - HORAS_ALERTA * 3_600_000).toISOString();
-        const recentes = await banco(env, http, `fca_sincronizacoes?select=id&status=eq.alerta&iniciado_em=gte.${desde}&limit=1`);
+        const recentes = await banco(env, http, `bigo_sincronizacoes?select=id&status=eq.alerta&iniciado_em=gte.${desde}&limit=1`);
         if (recentes.length === 0) {
           const texto = `⚠️ BelPack (BIGO): o Power BI não atualiza desde ${hora(pbiIso)} (${Math.floor(horasParado)} h). Os vendedores estão vendo saldos dessa hora.`;
           await registrar(env, http, { iniciado_em: agora.toISOString(), status: "alerta", pbi_atualizado_em: pbiIso, rcas, mensagem: texto });
@@ -477,7 +477,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     await gravarEmLotes(
       env,
       http,
-      "fca_equipes",
+      "bigo_equipes",
       equipesPbi.map((e) => ({
         codsupervisor: e.codsupervisor,
         nome: nomeBonito(e.nome) || `Equipe ${e.codsupervisor}`,
@@ -489,7 +489,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     await gravarEmLotes(
       env,
       http,
-      "fca_rcas",
+      "bigo_rcas",
       vendedoresPbi
         .filter((v) => Number.isInteger(v.codusur))
         .map((v) => ({
@@ -558,12 +558,12 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     });
 
     // 6) Grava (insere os novos e atualiza os que já existem, pelo codcli)
-    await gravarEmLotes(env, http, "fca_clientes", linhas, "codcli");
+    await gravarEmLotes(env, http, "bigo_clientes", linhas, "codcli");
 
     // 7) Cliente que saiu da carteira de um vendedor com login: passa para o novo dono
     //    (não dá para apagar: pode ter pedido de crédito ligado a ele).
     //    No modo "todos" não precisa: todo cliente do Winthor já veio com o dono atual.
-    const noBanco = todos ? [] : await banco(env, http, `fca_clientes?select=codcli&codusur=in.(${lista})`);
+    const noBanco = todos ? [] : await banco(env, http, `bigo_clientes?select=codcli&codusur=in.(${lista})`);
     const doPowerBi = new Set(linhas.map((l) => l.codcli));
     const sairam = noBanco.map((c) => c.codcli).filter((c) => !doPowerBi.has(c));
     let transferidos = 0;
@@ -575,7 +575,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       );
       for (const d of donos) {
         if (d.codusur === null || d.codusur === undefined) continue;
-        await banco(env, http, `fca_clientes?codcli=eq.${d.codcli}`, {
+        await banco(env, http, `bigo_clientes?codcli=eq.${d.codcli}`, {
           method: "PATCH",
           headers: { Prefer: "return=minimal" },
           body: JSON.stringify({ codusur: d.codusur, atualizado_em: pbiIso }),

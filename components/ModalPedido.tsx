@@ -49,7 +49,7 @@ export default function ModalPedido({ cliente, onFechar, onEnviado }: Props) {
     setEnviando(true);
 
     // O banco preenche sozinho: quem pediu, a hora e o status "pendente".
-    const { error } = await supabase.from("fca_solicitacoes").insert({
+    const { error } = await supabase.from("bigo_solicitacoes").insert({
       codcli: cliente.codcli,
       tipo,
       valor: valor / 100,

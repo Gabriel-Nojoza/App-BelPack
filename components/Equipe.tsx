@@ -10,7 +10,7 @@ import tela from "./tela.module.css";
 import carteira from "./carteira.module.css";
 import styles from "./equipe.module.css";
 
-// Uma linha por vendedor, já somada pelo banco (função fca_resumo_equipe).
+// Uma linha por vendedor, já somada pelo banco (função bigo_resumo_equipe).
 type LinhaEquipe = {
   codusur: number;
   nome: string;
@@ -60,7 +60,7 @@ export default function Equipe({ modo, equipe }: Props) {
   const abriuPorAqui = useRef(false);
 
   const carregar = useCallback(async (faixa: number) => {
-    const { data, error } = await supabase.rpc("fca_resumo_equipe", { p_dias: faixa });
+    const { data, error } = await supabase.rpc("bigo_resumo_equipe", { p_dias: faixa });
     if (error) {
       setErro("Não foi possível carregar a equipe. Recarregue a página para tentar de novo.");
     } else {

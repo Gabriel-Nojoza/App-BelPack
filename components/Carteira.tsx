@@ -124,7 +124,7 @@ async function carregarTodos(codusur: number | undefined): Promise<Cliente[]> {
   const todos: Cliente[] = [];
   for (let inicio = 0; ; inicio += 1000) {
     let consulta = supabase
-      .from("fca_clientes")
+      .from("bigo_clientes")
       .select("codcli, nome, fantasia, limite, em_aberto, credito, disponivel, ultima_compra, atualizado_em")
       .order("fantasia")
       .order("codcli")

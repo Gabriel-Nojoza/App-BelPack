@@ -71,7 +71,7 @@ export default function Inicio() {
 
       // "*" e não a lista de colunas: assim funciona antes e depois da coluna codsupervisor existir
       const { data: meuPerfil } = await supabase
-        .from("fca_perfis")
+        .from("bigo_perfis")
         .select("*")
         .eq("id", data.session.user.id)
         .maybeSingle<Perfil>();
@@ -84,7 +84,7 @@ export default function Inicio() {
 
       if (meuPerfil.papel === "supervisor") {
         const { data: daEquipe } = await supabase
-          .from("fca_equipes")
+          .from("bigo_equipes")
           .select("nome")
           .eq("codsupervisor", meuPerfil.codsupervisor ?? -1)
           .maybeSingle();

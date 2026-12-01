@@ -5,7 +5,7 @@
 // Os números da tela de Meta (vendedor) e da Meta por vendedor (supervisor), com os
 // FILTROS do logo: tipo de venda, período, filial, fornecedor e vendedor.
 // Como os filtros combinam de qualquer jeito, o robô pergunta ao Power BI na hora
-// (mesmos dados do BI) e guarda a resposta por 10 minutos (tabela fca_ritmo_cache).
+// (mesmos dados do BI) e guarda a resposta por 10 minutos (tabela bigo_ritmo_cache).
 //
 // POST { acao: "ritmo", filtros, codusur? }   -> indicadores por vendedor + venda/meta por dia
 // POST { acao: "opcoes", codusur? }           -> filiais, tipos de venda e fornecedores para o painel
@@ -82,16 +82,16 @@ async function quemChamou(env, http, authorization) {
   });
   if (!r.ok) throw new ErroDoUsuario("Sua sessão expirou. Saia e entre de novo.");
   const usuario = await r.json();
-  const [perfil] = await banco(env, http, `fca_perfis?select=*&id=eq.${encodeURIComponent(usuario.id)}`);
+  const [perfil] = await banco(env, http, `bigo_perfis?select=*&id=eq.${encodeURIComponent(usuario.id)}`);
   if (!perfil || !perfil.ativo) throw new ErroDoUsuario("Acesso não encontrado.");
   // Diretoria: a empresa toda (rcas = null = sem filtro de vendedor) e vê lucro e margem
   if (perfil.papel === "diretoria") return { papel: "diretoria", rcas: null, margem: true };
   if (perfil.papel === "vendedor" && Number.isInteger(perfil.codusur)) {
-    const rcas = await banco(env, http, `fca_rcas?select=codusur,nome&codusur=eq.${perfil.codusur}`);
+    const rcas = await banco(env, http, `bigo_rcas?select=codusur,nome&codusur=eq.${perfil.codusur}`);
     return { papel: "vendedor", rcas: rcas.length ? rcas : [{ codusur: perfil.codusur, nome: "" }] };
   }
   if (perfil.papel === "supervisor" && Number.isInteger(perfil.codsupervisor)) {
-    const rcas = await banco(env, http, `fca_rcas?select=codusur,nome&codsupervisor=eq.${perfil.codsupervisor}&ativo=eq.true&order=codusur`);
+    const rcas = await banco(env, http, `bigo_rcas?select=codusur,nome&codsupervisor=eq.${perfil.codsupervisor}&ativo=eq.true&order=codusur`);
     return { papel: "supervisor", rcas };
   }
   throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
@@ -1043,7 +1043,7 @@ export function montarRanking({ linhas, u, dim, p, hoje, margem }) {
 async function contarCarteiras(env, http, rcas) {
   const pares = await Promise.all(
     rcas.map(async (c) => {
-      const r = await http(`${env.SUPABASE_URL}/rest/v1/fca_clientes?select=codcli&codusur=eq.${c}`, {
+      const r = await http(`${env.SUPABASE_URL}/rest/v1/bigo_clientes?select=codcli&codusur=eq.${c}`, {
         method: "HEAD",
         headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, Prefer: "count=exact" },
       });
@@ -1062,18 +1062,18 @@ async function chaveDoCache(dados) {
 }
 async function lerCache(env, http, chave, agora) {
   const desde = new Date(agora.getTime() - CACHE_MINUTOS * 60000).toISOString();
-  const [linha] = await banco(env, http, `fca_ritmo_cache?select=resposta&chave=eq.${chave}&criado_em=gte.${encodeURIComponent(desde)}`);
+  const [linha] = await banco(env, http, `bigo_ritmo_cache?select=resposta&chave=eq.${chave}&criado_em=gte.${encodeURIComponent(desde)}`);
   return linha?.resposta ?? null;
 }
 async function gravarCache(env, http, chave, resposta, agora) {
-  await banco(env, http, "fca_ritmo_cache?on_conflict=chave", {
+  await banco(env, http, "bigo_ritmo_cache?on_conflict=chave", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify([{ chave, resposta, criado_em: agora.toISOString() }]),
   });
   // Limpa o que tem mais de 1 dia
   const ontem = new Date(agora.getTime() - 86400000).toISOString();
-  await banco(env, http, `fca_ritmo_cache?criado_em=lt.${encodeURIComponent(ontem)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+  await banco(env, http, `bigo_ritmo_cache?criado_em=lt.${encodeURIComponent(ontem)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
 }
 
 // ---------------------------------------------------------------- o robô

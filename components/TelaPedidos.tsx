@@ -45,8 +45,8 @@ export default function TelaPedidos({ codusur }: { codusur?: number } = {}) {
 
   useEffect(() => {
     Promise.all([
-      buscarTudo<Pedido>("fca_pedidos", "numped, codcli, cliente, data, hora, posicao, valor, itens", "data", doVendedor(codusur)),
-      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, disponivel, credito", "codcli", doVendedor(codusur)),
+      buscarTudo<Pedido>("bigo_pedidos", "numped, codcli, cliente, data, hora, posicao, valor, itens", "data", doVendedor(codusur)),
+      buscarTudo<Cliente>("bigo_clientes", "codcli, nome, fantasia, disponivel, credito", "codcli", doVendedor(codusur)),
     ])
       .then(([p, c]) => {
         setPedidos(p.map((x) => ({ ...x, valor: Number(x.valor) })));

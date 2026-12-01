@@ -46,12 +46,12 @@ select
   s.nf,
   s.motivo                                                     as motivo_recusa,
   s.observacao
-from public.fca_solicitacoes s
-join public.fca_clientes c       on c.codcli = s.codcli
-left join public.fca_perfis v    on v.id = s.vendedor_id
-left join public.fca_perfis a    on a.id = s.aprovador_id
-left join public.fca_rcas r      on r.codusur = coalesce(v.codusur, c.codusur)
-left join public.fca_equipes e   on e.codsupervisor = r.codsupervisor;
+from public.bigo_solicitacoes s
+join public.bigo_clientes c       on c.codcli = s.codcli
+left join public.bigo_perfis v    on v.id = s.vendedor_id
+left join public.bigo_perfis a    on a.id = s.aprovador_id
+left join public.bigo_rcas r      on r.codusur = coalesce(v.codusur, c.codusur)
+left join public.bigo_equipes e   on e.codsupervisor = r.codsupervisor;
 
 -- ---------------------------------------------------------------------
 -- 2. Limite que vai valer: Winthor + aprovado no app e ainda não lançado
@@ -71,8 +71,8 @@ select
   c.limite + coalesce(sum(s.valor_aprovado) filter (where s.status = 'aprovado' and s.tipo = 'limite'), 0) as limite_previsto,
   count(*) filter (where s.status = 'pendente')                as pedidos_aguardando,
   (c.atualizado_em at time zone 'America/Sao_Paulo')           as winthor_copiado_em
-from public.fca_clientes c
-join public.fca_solicitacoes s on s.codcli = c.codcli
+from public.bigo_clientes c
+join public.bigo_solicitacoes s on s.codcli = c.codcli
 group by c.codcli;
 
 -- ---------------------------------------------------------------------

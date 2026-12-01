@@ -36,13 +36,13 @@ export default function TelaFicha({ codcli, onVoltar }: { codcli: number; onVolt
   useEffect(() => {
     Promise.all([
       supabase
-        .from("fca_clientes")
+        .from("bigo_clientes")
         .select("codcli, nome, fantasia, cidade, telefone, ultima_compra, media_mensal, limite, em_aberto, disponivel, bloqueado")
         .eq("codcli", codcli)
         .maybeSingle(),
-      supabase.from("fca_pedidos").select("numped, data, valor").eq("codcli", codcli).order("data"),
-      supabase.from("fca_produtos_parados").select("codprod, descricao, valor, ultima").eq("codcli", codcli).order("valor", { ascending: false }),
-      supabase.from("fca_titulos").select("valor, vencimento").eq("codcli", codcli),
+      supabase.from("bigo_pedidos").select("numped, data, valor").eq("codcli", codcli).order("data"),
+      supabase.from("bigo_produtos_parados").select("codprod, descricao, valor, ultima").eq("codcli", codcli).order("valor", { ascending: false }),
+      supabase.from("bigo_titulos").select("valor, vencimento").eq("codcli", codcli),
     ]).then(([c, p, pr, t]) => {
       if (c.error || !c.data) {
         setErro(true);

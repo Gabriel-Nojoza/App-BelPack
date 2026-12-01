@@ -10,14 +10,14 @@ import tela from "./tela.module.css";
 import styles from "./painel.module.css";
 
 // Traz junto o cliente e o nome do vendedor de cada pedido.
-// "vendedor:fca_perfis!vendedor_id" = "busque em fca_perfis pela coluna vendedor_id
+// "vendedor:bigo_perfis!vendedor_id" = "busque em bigo_perfis pela coluna vendedor_id
 // e chame o resultado de vendedor" (precisa dizer a coluna porque aprovador_id
-// também aponta para fca_perfis).
+// também aponta para bigo_perfis).
 const CAMPOS =
   "id, tipo, valor, valor_aprovado, status, motivo, num_pedido, valor_pedido, nf, observacao, " +
   "criado_em, decidido_em, lancado_em, " +
-  "cliente:fca_clientes(codcli, nome, fantasia, limite, credito, disponivel), " +
-  "vendedor:fca_perfis!vendedor_id(nome, codusur)";
+  "cliente:bigo_clientes(codcli, nome, fantasia, limite, credito, disponivel), " +
+  "vendedor:bigo_perfis!vendedor_id(nome, codusur)";
 
 export type Filtro = "pendente" | "aprovado" | "historico";
 
@@ -45,7 +45,7 @@ export default function PainelAprovacao({ filtro, onContagem }: Props) {
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase
-      .from("fca_solicitacoes")
+      .from("bigo_solicitacoes")
       .select(CAMPOS)
       .order("criado_em", { ascending: false })
       .limit(200);
@@ -66,7 +66,7 @@ export default function PainelAprovacao({ filtro, onContagem }: Props) {
     // o Supabase avisa e a lista é recarregada sozinha.
     const canal = supabase
       .channel("painel-aprovacao")
-      .on("postgres_changes", { event: "*", schema: "public", table: "fca_solicitacoes" }, () => carregar())
+      .on("postgres_changes", { event: "*", schema: "public", table: "bigo_solicitacoes" }, () => carregar())
       .subscribe((situacao) => setAoVivo(situacao === "SUBSCRIBED"));
 
     // Ao sair da tela, desliga o aviso (senão ele fica ligado à toa).

@@ -17,7 +17,7 @@ type Pedido = {
   motivo: string | null;
   num_pedido: string | null;
   criado_em: string;
-  fca_clientes: { fantasia: string | null; nome: string } | null;
+  bigo_clientes: { fantasia: string | null; nome: string } | null;
 };
 
 const TIPOS = { credito: "Crédito no pedido", limite: "Aumento de limite" };
@@ -36,11 +36,11 @@ export default function MeusPedidos() {
 
   useEffect(() => {
     async function carregar() {
-      // "fca_clientes(...)" traz junto o nome do cliente de cada pedido.
+      // "bigo_clientes(...)" traz junto o nome do cliente de cada pedido.
       // A segurança do banco já devolve só os pedidos de quem está logado.
       const { data, error } = await supabase
-        .from("fca_solicitacoes")
-        .select("id, tipo, valor, valor_aprovado, status, motivo, num_pedido, criado_em, fca_clientes(fantasia, nome)")
+        .from("bigo_solicitacoes")
+        .select("id, tipo, valor, valor_aprovado, status, motivo, num_pedido, criado_em, bigo_clientes(fantasia, nome)")
         .order("criado_em", { ascending: false })
         .limit(50);
 
@@ -94,7 +94,7 @@ export default function MeusPedidos() {
                 </span>
 
                 <div className={styles.meio}>
-                  <strong>{p.fca_clientes?.fantasia ?? p.fca_clientes?.nome ?? "Cliente"}</strong>
+                  <strong>{p.bigo_clientes?.fantasia ?? p.bigo_clientes?.nome ?? "Cliente"}</strong>
                   <small>
                     {TIPOS[p.tipo]}
                     {p.num_pedido ? ` · pedido ${p.num_pedido}` : ""} · {dataHora(p.criado_em)}

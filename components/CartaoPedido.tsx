@@ -62,7 +62,7 @@ export default function CartaoPedido({ pedido, onMudou }: Props) {
   async function mudar(dados: { status: string; valor_aprovado?: number; motivo?: string }, sucesso: string) {
     setSalvando(true);
     setErro("");
-    const { error } = await supabase.from("fca_solicitacoes").update(dados).eq("id", pedido.id);
+    const { error } = await supabase.from("bigo_solicitacoes").update(dados).eq("id", pedido.id);
     setSalvando(false);
 
     if (error) {

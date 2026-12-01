@@ -31,4 +31,4 @@ select cron.schedule(
 -- Conferir depois:
 --   select * from cron.job;                                                -- o agendamento
 --   select status, clientes, mensagem, iniciado_em
---     from public.fca_sincronizacoes order by id desc limit 10;            -- o que o robô fez
+--     from public.bigo_sincronizacoes order by id desc limit 10;            -- o que o robô fez

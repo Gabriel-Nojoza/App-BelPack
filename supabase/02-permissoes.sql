@@ -20,15 +20,15 @@ alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 
 -- Quem fez login: as funções usadas pela segurança (RLS) e pelas telas
-grant execute on function public.fca_meu_papel() to authenticated;
-grant execute on function public.fca_meu_codusur() to authenticated;
-grant execute on function public.fca_meu_codsupervisor() to authenticated;
-grant execute on function public.fca_rcas_da_minha_equipe() to authenticated;
-grant execute on function public.fca_resumo_equipe(integer) to authenticated;
-grant execute on function public.fca_resumo_capa() to authenticated;
+grant execute on function public.bigo_meu_papel() to authenticated;
+grant execute on function public.bigo_meu_codusur() to authenticated;
+grant execute on function public.bigo_meu_codsupervisor() to authenticated;
+grant execute on function public.bigo_rcas_da_minha_equipe() to authenticated;
+grant execute on function public.bigo_resumo_equipe(integer) to authenticated;
+grant execute on function public.bigo_resumo_capa() to authenticated;
 
 -- Pedido de crédito (o id é gerado sozinho)
 grant usage on all sequences in schema public to authenticated;
 
 -- Conferência: o robô agora consegue ler a tabela de perfis
-select count(*) as perfis from public.fca_perfis;
+select count(*) as perfis from public.bigo_perfis;

@@ -12,7 +12,7 @@
 -- Se usar outro e-mail, troque abaixo.
 -- =====================================================================
 
-insert into public.fca_perfis (id, nome, papel, codusur, ativo)
+insert into public.bigo_perfis (id, nome, papel, codusur, ativo)
 select id, 'Aprovação', 'aprovador', null, true
 from auth.users
 where email = 'aprovacao@belpack.com'

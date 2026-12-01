@@ -3,7 +3,7 @@
 import { supabase } from "./supabase";
 import { buscarTudo, diasEntre, hojeISO } from "./telas";
 
-// Uma linha por vendedor (função fca_resumo_capa do banco)
+// Uma linha por vendedor (função bigo_resumo_capa do banco)
 export type Resumo = {
   codusur: number;
   nome: string;
@@ -54,10 +54,10 @@ export function inicioMesPassado(hoje: string): string {
 export async function carregarEquipe(): Promise<DadosEquipe> {
   const hoje = hojeISO();
   const [r, clientes, pedidos, vencidos] = await Promise.all([
-    supabase.rpc("fca_resumo_capa"),
-    buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, codusur, cidade, telefone, ultima_compra, media_mensal, bloqueado", "codcli"),
-    buscarTudo<Pedido>("fca_pedidos", "numped, codusur, codcli, cliente, data, posicao, valor", "numped", { gte: { data: inicioMesPassado(hoje) } }),
-    buscarTudo<Titulo>("fca_titulos", "codusur, codcli, cliente, valor, vencimento", "vencimento", { lt: { vencimento: hoje } }),
+    supabase.rpc("bigo_resumo_capa"),
+    buscarTudo<Cliente>("bigo_clientes", "codcli, nome, fantasia, codusur, cidade, telefone, ultima_compra, media_mensal, bloqueado", "codcli"),
+    buscarTudo<Pedido>("bigo_pedidos", "numped, codusur, codcli, cliente, data, posicao, valor", "numped", { gte: { data: inicioMesPassado(hoje) } }),
+    buscarTudo<Titulo>("bigo_titulos", "codusur, codcli, cliente, valor, vencimento", "vencimento", { lt: { vencimento: hoje } }),
   ]);
   if (r.error) throw r.error;
   const resumo = ((r.data ?? []) as Resumo[]).map((l) => {
