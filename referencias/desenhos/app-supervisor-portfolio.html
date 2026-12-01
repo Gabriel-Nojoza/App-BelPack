@@ -1,0 +1,678 @@
+<title>BI GO · Telas do supervisor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: vitrine com os celulares do perfil supervisor; tocar numa tela abre o modo navegação (um celular por vez) */
+:root{
+  --bg:#EEF1F6; --fg:#14213A; --muted:#5B6782; --line:#D5DBE6; --card:#FFFFFF; --accent:#13233F;
+  --display:"Sora","Segoe UI",system-ui,sans-serif; --body:"Inter","Segoe UI",system-ui,sans-serif;
+  --a-ink:#13233F; --a-sub:#64708A; --a-bg:#F3F5F9; --a-card:#FFFFFF; --a-line:#E3E7EF;
+  --a-blue:#1F4FD1; --a-blue-soft:#E7EDFC; --a-amber:#E89A1C; --a-amber-soft:#FDF2DF;
+  --a-green:#14955B; --a-green-soft:#E1F4EA; --a-red:#D33F3F; --a-red-soft:#FBE6E6; --a-navy:#0E1E3D;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1424;--fg:#E7ECF5;--muted:#9AA6BE;--line:#26324A;--card:#151F33;--accent:#9DB8FF;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0D1424;--fg:#E7ECF5;--muted:#9AA6BE;--line:#26324A;--card:#151F33;--accent:#9DB8FF;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.5}
+.wrap{max-width:1780px;margin:0 auto;padding-block:40px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top h1{font-family:var(--display);font-size:clamp(1.6rem,3vw,2.3rem);margin:0 0 6px;text-wrap:balance}
+header.top p{margin:0;color:var(--muted);max-width:78ch}
+.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;font-weight:700;color:var(--accent);margin-bottom:8px}
+.perfil{display:inline-block;background:#13233F;color:#fff;border-radius:6px;padding:1px 8px;margin-left:4px}
+.hint{margin-top:10px;font-size:.85rem;color:var(--muted)}
+.hint b{color:var(--fg)}
+.grid{display:flex;flex-wrap:wrap;gap:40px 32px;margin-top:32px;justify-content:center}
+figure{margin:0;display:flex;flex-direction:column;gap:14px;width:390px;max-width:100%}
+figcaption h2{font-family:var(--display);font-size:1.05rem;margin:0 0 4px}
+figcaption p{margin:0;color:var(--muted);font-size:.86rem}
+figcaption ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:.82rem}
+.tag{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--accent);color:var(--bg);margin-right:6px;vertical-align:2px}
+.notes{margin-top:56px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.notes section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+.notes h3{font-family:var(--display);font-size:1rem;margin:0 0 8px}
+.notes p,.notes li{font-size:.88rem;color:var(--muted)}
+.notes ul{padding-left:18px;margin:6px 0 0}
+.notes b{color:var(--fg)}
+
+.phone{width:390px;max-width:100%;background:var(--a-navy);border-radius:46px;padding:12px;box-shadow:0 24px 50px -24px rgba(14,30,61,.55)}
+.screen{background:var(--a-bg);border-radius:36px;overflow:hidden;color:var(--a-ink);font-family:var(--body);font-size:13px;line-height:1.4;min-height:820px;display:flex;flex-direction:column}
+.status{display:flex;justify-content:space-between;align-items:center;padding:12px 26px 6px;font-weight:600;font-size:12px;background:var(--a-card)}
+.status .notch{width:96px;height:24px;background:var(--a-navy);border-radius:20px}
+.appbar{background:var(--a-card);padding:6px 18px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--a-line)}
+.logo{width:34px;height:34px;border-radius:10px;background:#13233F;color:#fff;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:12px}
+.appbar .who{flex:1;min-width:0}
+.appbar .who b{display:block;font-size:14px}
+.appbar .who span{color:var(--a-sub);font-size:11.5px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#13233F;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+.body{padding:14px 14px 18px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:var(--a-card);border:1px solid var(--a-line);border-radius:18px;padding:14px}
+.h{font-family:var(--display);font-weight:600;font-size:15px;margin:0}
+.sub{color:var(--a-sub);font-size:11.5px}
+.num{font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.p-green{background:var(--a-green-soft);color:var(--a-green)}
+.p-red{background:var(--a-red-soft);color:var(--a-red)}
+.p-amber{background:var(--a-amber-soft);color:#A3660A}
+.p-blue{background:var(--a-blue-soft);color:var(--a-blue)}
+.p-navy{background:#13233F;color:#fff}
+.tabs{display:flex;justify-content:space-around;background:var(--a-card);border-top:1px solid var(--a-line);padding:10px 6px 22px}
+.tabs div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--a-sub);font-weight:600;cursor:pointer}
+.tabs div.on{color:var(--a-blue)}
+.tabs svg{width:22px;height:22px}
+.bar{height:8px;border-radius:99px;background:var(--a-line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+[data-go]{cursor:pointer}
+[data-go]:focus-visible{outline:2px solid var(--a-blue);outline-offset:2px}
+.hero{background:linear-gradient(160deg,#0E1E3D 0%,#24356B 100%);color:#fff;border:0}
+.hero .sub{color:#B9C6E6}
+.kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi3 .card{padding:10px;border-radius:14px}
+.kpi3 b{font-size:14px;display:block}
+.fin3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fin3 .card{padding:11px;border-radius:14px}
+.fin3 b{display:block;font-size:15px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--a-line);background:var(--a-card);border-radius:99px;padding:6px 12px;font-weight:600;font-size:12px;color:var(--a-ink)}
+.chip.on{background:#13233F;border-color:#13233F;color:#fff}
+.ini{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.lst{padding:4px 14px}
+.lst>div{padding:10px 0;border-top:1px solid var(--a-line);display:flex;flex-direction:column;gap:5px}
+.lst>div:first-child{border-top:0}
+.lst .nm{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk{position:relative;height:6px;border-radius:9px;background:var(--a-line)}
+.trk i{position:absolute;left:0;top:0;bottom:0;border-radius:9px}
+.trk b{position:absolute;top:-3px;width:2px;height:12px;background:#13233F}
+.meta3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:11px}
+.meta3 div{background:var(--a-card);border:1px solid var(--a-line);border-radius:12px;padding:8px 10px}
+.meta3 b{display:block;font-size:13px}
+.acts{display:flex;gap:6px}
+.acts span{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:8px 0;border-radius:10px;background:var(--a-blue-soft);color:var(--a-blue)}
+.acts span.wa{background:var(--a-green-soft);color:var(--a-green)}
+
+body.solo{background:#EEF1F6}
+body.solo .wrap{padding:24px;max-width:none}
+body.solo header.top,body.solo .notes,body.solo figcaption,body.solo figure{display:none}
+body.solo figure.show{display:flex;margin:0 auto}
+body.solo .grid{margin:0}
+.voltar{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:calc(16px + env(safe-area-inset-left,0px));z-index:5;display:none;background:#13233F;color:#fff;border:0;border-radius:99px;padding:8px 14px;font:600 13px var(--body);cursor:pointer}
+body.solo:not(.png) .voltar{display:block}
+@media (prefers-reduced-motion:no-preference){figure.show .screen{animation:entra .25s ease}@keyframes entra{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}}}
+/* ===== filtros (abrem no logo) ===== */
+.screen{position:relative}
+.logo.filtro-btn{position:relative;cursor:pointer}
+.logo .funil{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:#E89A1C;color:#fff;font-style:normal;font-size:9px;display:grid;place-items:center;border:2px solid #fff}
+.filtros-ativos{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 14px;background:#EEF2FB;border-bottom:1px solid var(--a-line);font-size:10.5px;color:var(--a-sub);cursor:pointer}
+.filtros-ativos b{color:var(--a-ink);font-weight:600}
+.filtros-ativos .fa{background:#fff;border:1px solid #D5DEF3;border-radius:99px;padding:2px 8px;color:var(--a-ink);font-weight:600}
+.sheet{position:absolute;inset:0;z-index:4;display:none;background:rgba(14,30,61,.45)}
+.sheet.aberto{display:block}
+.sheet .painel{background:#fff;border-radius:0 0 24px 24px;padding:66px 16px 16px;box-shadow:0 20px 40px -10px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto}
+.sheet .topo{display:flex;align-items:center;justify-content:space-between}
+.sheet .topo b{font-family:var(--display);font-size:16px}
+.sheet .fechar{width:30px;height:30px;border-radius:50%;background:var(--a-bg);display:grid;place-items:center;cursor:pointer;font-weight:700}
+.sheet .grupo{display:flex;flex-direction:column;gap:6px}
+.sheet .grupo>span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--a-sub)}
+.sheet .ops{display:flex;flex-wrap:wrap;gap:6px}
+.sheet .op{border:1.5px solid var(--a-line);border-radius:10px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;background:#fff;color:var(--a-ink);display:flex;align-items:center;gap:6px}
+.sheet .op i{width:14px;height:14px;border-radius:4px;border:1.5px solid #9AA6BE;display:inline-block;font-style:normal;font-size:10px;line-height:11px;text-align:center;color:#fff}
+.sheet .op.on{border-color:var(--a-blue);background:var(--a-blue-soft);color:var(--a-blue)}
+.sheet .op.on i{background:var(--a-blue);border-color:var(--a-blue)}
+.sheet .op.radio i{border-radius:50%}
+.sheet .op.trava{background:var(--a-bg);color:var(--a-sub);cursor:not-allowed;border-style:dashed}
+.sheet .busca{border:1.5px solid var(--a-line);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--a-sub)}
+.sheet .botoes{display:flex;gap:8px;margin-top:4px}
+.sheet .botoes span{flex:1;text-align:center;padding:11px 0;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer}
+.sheet .limpar{background:var(--a-bg);color:var(--a-ink)}
+.sheet .aplicar{background:var(--a-blue);color:#fff}
+/* área azul completa da meta */
+.periodo{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.1fr;gap:6px}
+.periodo div{background:#fff;border:1px solid var(--a-line);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column}
+.periodo span{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--a-sub);font-weight:700}
+.periodo b{font-size:12px}
+.periodo .faltam{background:#13233F;border-color:#13233F}
+.periodo .faltam span{color:#9DB8FF}.periodo .faltam b{color:#fff}
+.hero-nums{display:flex;flex-direction:column;gap:6px;min-width:0}
+.hero-nums .grande{font-family:var(--display);font-size:22px;font-weight:700;display:block}
+.hero-nums .dupla{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hero-nums b{display:block}
+.tend{margin-top:12px}
+.diaria{margin-top:10px;background:rgba(255,213,138,.14);border:1px solid rgba(255,213,138,.35);border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}
+.diaria>span:first-child{font-size:11.5px;color:#FFE2B0}
+.diaria b{font-size:15px;color:#FFD38A;grid-row:span 2}
+.diaria .sub{font-size:10.5px}
+.ind-grid{margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ind-grid div{background:rgba(255,255,255,.08);border-radius:10px;padding:7px 8px;display:flex;flex-direction:column;min-width:0}
+.ind-grid span{font-size:10px;color:#B9C6E6}
+.ind-grid b{font-size:13px;color:#fff;white-space:nowrap}
+
+.tabela-wrap{padding:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab-ritmo{border-collapse:separate;border-spacing:0;font-size:10.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tab-ritmo th{background:#13233F;color:#fff;font-weight:700;padding:7px 8px;text-align:right;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em}
+.tab-ritmo td{padding:7px 8px;text-align:right;border-top:1px solid var(--a-line);background:#fff;color:#13233F;opacity:1}
+.tab-ritmo tr{opacity:1}
+.ringwrap{display:flex;align-items:center;gap:14px}
+.ringwrap .hero-nums{flex:1}
+.tab-ritmo .fix{position:sticky;left:0;text-align:left;z-index:1;max-width:118px;overflow:hidden;text-overflow:ellipsis;font-weight:600;box-shadow:2px 0 0 var(--a-line)}
+.tab-ritmo th.fix{background:#13233F;z-index:2}
+.tab-ritmo tr.link td.fix{color:#1F4FD1}
+.tab-ritmo .neg{color:#D33F3F;font-weight:600}
+.tab-ritmo tr.tot td{background:#EEF2FB;font-weight:700;border-top:2px solid #13233F}
+.tab-ritmo .pill{font-size:9.5px;padding:2px 6px}
+
+
+
+
+/* ===== BI GO: fornecedores, raio-x e gestão ===== */
+.leitura{background:#EEF4FF;border:1px solid #D5E0FA;border-left:4px solid #1F4FD1;border-radius:14px;padding:10px 12px;font-size:11.5px;line-height:1.5;color:#13233F}
+.leitura b:first-child{color:#1F4FD1;margin-right:4px}
+.leitura .alerta{color:#D33F3F;font-weight:700}
+.leitura .bom{color:#14955B;font-weight:700}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:9.5px;color:var(--a-sub);margin-top:4px}
+.legenda i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.legenda i.traco{height:2px;width:12px;background:#13233F;border-radius:0;vertical-align:2px}
+.legenda i.bola{width:8px;height:8px;border-radius:50%;border:1.5px solid #64708A;background:#fff}
+.forn{display:flex;flex-direction:column;gap:7px;padding:12px 0;border-top:1px solid var(--a-line)}
+.forn:first-child{border-top:0;padding-top:4px}
+.forn .topo{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.forn .nm{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.forn .vl{font-size:13px;font-weight:800;white-space:nowrap}
+.forn .chips2{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.forn .chips2 .pill{font-size:9.5px;padding:2px 6px}
+.forn .chips2 .neutro{background:var(--a-bg);color:var(--a-ink)}
+.forn .rx{margin-left:auto;font-size:11px;font-weight:800;color:#1F4FD1;background:var(--a-blue-soft);border-radius:8px;padding:4px 9px;white-space:nowrap}
+.forn .rx.off{color:var(--a-sub);background:var(--a-bg);font-weight:600}
+.trk2{position:relative;height:9px;border-radius:9px;background:var(--a-line);overflow:visible}
+.trk2 i{position:absolute;left:0;top:0;bottom:0;border-radius:9px}
+.trk2 b{position:absolute;top:-3px;width:2px;height:15px;background:#13233F}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mini div{background:var(--a-card);border:1px solid var(--a-line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0}
+.mini span{font-size:9.5px;color:var(--a-sub)}
+.mini b{font-size:13px;white-space:nowrap}
+.prod{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 0;border-top:1px dashed var(--a-line);font-size:11.5px}
+.prod:first-child{border-top:0}
+.prod .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prod .v{text-align:right;font-weight:800}
+.secao{display:flex;flex-direction:column;gap:4px;padding:7px 0}
+.secao .l{display:flex;justify-content:space-between;font-size:11.5px}
+.secao .l b{font-weight:700}
+.rank{display:flex;flex-direction:column;gap:6px;padding:11px 0;border-top:1px solid var(--a-line)}
+.rank:first-child{border-top:0;padding-top:4px}
+.rank .topo{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rank .nm{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rank .pos{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--a-bg);font-size:10.5px;font-weight:800;margin-right:6px;flex:none}
+.rank .det{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:var(--a-sub)}
+.rank .badges{display:flex;gap:4px;flex-wrap:wrap}
+.rank .badges .pill{font-size:9.5px;padding:2px 6px}
+.cartoes2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cartoes2 .card{padding:11px;border-radius:14px}
+.cartoes2 b{display:block;font-size:15px}
+.ano{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ano div{background:var(--a-card);border:1px solid var(--a-line);border-radius:12px;padding:9px;display:flex;flex-direction:column}
+.ano span{font-size:9.5px;color:var(--a-sub);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.ano b{font-size:14px}
+.filial{display:flex;flex-direction:column;gap:8px}
+.filial .cab{display:flex;justify-content:space-between;align-items:center}
+.filial .cab b{font-size:14px}
+.selo-perfil{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:#13233F;color:#fff;margin-left:6px;vertical-align:2px}
+</style>
+
+<button class="voltar" id="voltar" type="button">‹ Ver todas as telas</button>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">BI GO · <span class="perfil">PERFIL SUPERVISOR</span> · Portfólio Comercial</div>
+    <h1>BI GO: telas do supervisor</h1>
+    <p>Mesmo app, outro perfil de acesso. O supervisor entra com o próprio login e vê a equipe inteira, vendedor por vendedor. Números reais do BI de portfólio: supervisora Sandra Farias Fernandes (código 9116), 18 vendedores, novembro de 2026, BI atualizado em 28/11 às 07:15. Meta por <b>pedidos enviados</b>. Nomes do portfólio são fictícios.</p>
+    <p class="hint"><b>Toque em qualquer celular</b> para navegar: atalhos da capa, abas de baixo e o vendedor Carlos Bastos Garcia (abre o raio-x dele) funcionam. As telas do perfil vendedor estão no documento da pasta VENDEDOR.</p>
+  </header>
+
+  <div class="grid">
+    <!-- ============ S0 CAPA ============ -->
+    <figure id="tela-capa">
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div>
+        <div class="appbar"><div class="logo filtro-btn" title="Filtros">BI<i class="funil">▾</i></div><div class="who"><b>Bom dia, Sandra</b><span>Supervisora · 18 vendedores · 1.749 clientes</span></div><div class="avatar">SF</div></div>
+        <div class="body">
+          <div class="row" style="gap:8px;background:var(--a-green-soft);color:var(--a-green);border-radius:12px;padding:8px 12px;font-size:12px;font-weight:600"><i style="width:8px;height:8px;border-radius:50%;background:var(--a-green);display:inline-block"></i>BI atualizado hoje, 28/11 às 07:15</div>
+          <div class="card hero" data-go="tela-equipe">
+            <div class="row between"><span class="sub">Meta da equipe · novembro</span><b style="font-family:var(--display);font-size:20px">97,4%</b></div>
+            <div class="bar" style="background:rgba(255,255,255,.15);margin:8px 0 6px"><i style="width:97.4%;background:#5BD69A"></i></div>
+            <div class="row between sub"><span class="num">R$ 773.579 de R$ 793.926</span><span>Tendência <b style="color:#fff">102,9%</b></span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="menuCapa"></div>
+          <div class="card" style="display:flex;gap:10px;align-items:center" data-go="tela-equipe">
+            <div class="ini" style="background:var(--a-red-soft);color:var(--a-red)">!</div>
+            <div style="flex:1;font-size:12px"><b>3 avisos para hoje</b><div class="sub">5 vendedores abaixo do ritmo · 5 pedidos bloqueados · R$ 78,3k vencido na equipe</div></div><span class="sub">›</span>
+          </div>
+        </div>
+        <nav class="tabs" data-on="0"></nav>
+      </div></div>
+      <figcaption>
+        <h2><span class="tag">Capa</span>Menu do supervisor</h2>
+        <p>Resumo da equipe e um atalho para cada visão, com o número que pede atenção.</p>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S1 EQUIPE ============ -->
+    <figure id="tela-equipe">
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div>
+        <div class="appbar"><div class="logo filtro-btn" title="Filtros">BI<i class="funil">▾</i></div><div class="who"><b>Meta por vendedor</b><span>Equipe da Sandra · atualizado 28/11 às 07:15</span></div><div class="avatar">SF</div></div>
+        <div class="body">
+          <div class="periodo">
+            <div><span>Período</span><b>Mês atual até ontem</b></div>
+            <div><span>Dados até</span><b>28/11</b></div>
+            <div><span>Final</span><b>30/11</b></div>
+            <div class="faltam"><span>Faltam</span><b>1 dia útil</b></div>
+          </div>
+
+          <div class="card hero azul">
+            <div class="row between"><span class="sub">Meta da equipe · novembro</span><span class="pill" style="background:rgba(255,255,255,.14);color:#fff">Base: pedidos enviados</span></div>
+            <div class="ringwrap" style="margin-top:10px">
+              <svg width="104" height="104" viewBox="0 0 112 112" aria-label="% da meta da equipe">
+                <circle cx="56" cy="56" r="46" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="11"/>
+                <circle id="eqAnel" cx="56" cy="56" r="46" fill="none" stroke="#5BD69A" stroke-width="11" stroke-linecap="round" stroke-dasharray="281 289" transform="rotate(-90 56 56)"/>
+                <circle cx="56" cy="56" r="46" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-dasharray="2.5 287" stroke-dashoffset="-272.6" transform="rotate(-90 56 56)"/>
+                <text id="eqPct" x="56" y="57" text-anchor="middle" fill="#fff" font-family="Sora,sans-serif" font-weight="700" font-size="21">97,4%</text>
+                <text x="56" y="75" text-anchor="middle" fill="#B9C6E6" font-size="10">da meta</text>
+              </svg>
+              <div class="hero-nums">
+                <div><span class="sub">Realizado</span><b class="grande num" id="eqReal">R$ 773.579</b></div>
+                <div class="dupla"><div><span class="sub">Meta</span><b class="num" id="eqMeta">R$ 793.926</b></div><div><span class="sub">Falta (saldo)</span><b class="num" style="color:#FFD38A" id="eqSaldo">R$ 20.347</b></div></div>
+              </div>
+            </div>
+            <div class="tend">
+              <div class="row between sub"><span>Tendência no ritmo atual</span><b class="num" style="color:#fff" id="eqTend">R$ 816.556 · 102,9%</b></div>
+              <div class="bar" style="background:rgba(255,255,255,.15);margin-top:6px"><i id="eqBarTend" style="width:100%;background:#8FB1FF"></i></div>
+              <div class="sub" style="margin-top:4px">Ritmo de hoje: 94,7% (18 de 19 dias úteis)</div>
+            </div>
+            <div class="diaria"><span>Diária necessária da equipe</span><b class="num" id="eqDiaria">R$ 20.347/dia</b><span class="sub">soma das diárias de quem ainda não bateu</span></div>
+            <div class="ind-grid" id="eqGrid"></div>
+          </div>
+
+          <div class="kpi3">
+            <div class="card"><span class="sub">Batendo</span><b class="num" style="color:var(--a-green)" id="eqBat">10 de 16</b><span class="sub">≥ 100%</span></div>
+            <div class="card"><span class="sub">No ritmo</span><b class="num" style="color:var(--a-blue)" id="eqRit">1</b><span class="sub">94,7% a 99%</span></div>
+            <div class="card"><span class="sub">Abaixo</span><b class="num" style="color:var(--a-red)" id="eqAbx">5</b><span class="sub">precisam de ajuda</span></div>
+          </div>
+
+          <div class="row between"><span class="sub"><b style="color:var(--a-ink)">Vendedores</b> · ordenado por %</span><span class="sub">arraste para o lado →</span></div>
+          <div class="card tabela-wrap" id="tabWrap"><table class="tab-ritmo" id="tabRitmo"></table></div>
+          <div class="sub" style="text-align:center">Toque no vendedor para abrir o raio-x dele.</div>
+        </div>
+        <nav class="tabs" data-on="1"></nav>
+      </div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 1</span>Meta por vendedor</h2>
+        <p>Área azul com todos os indicadores da equipe e a tabela da tela de Ritmo, vendedor por vendedor: meta, pedidos enviados, faturado, em aberto, faturado + aberto, saldo, diária, %, desconto, cadastros, PMR, clientes, pedidos, mix e venda média. A tabela rola para o lado com o nome do vendedor fixo.</p>
+        <ul><li><b>Toque no logo</b> para filtrar: tipo de venda, período, filial, vendedor, fornecedor.</li></ul>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S1b FILTROS ============ -->
+    <figure id="tela-filtro">
+      <div class="phone"><div class="screen sheet-demo"></div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 1b</span>Filtros da tela (abre no logo)</h2>
+        <p>Mesmo painel do perfil vendedor, com o filtro de vendedor a mais. Marca, aplica, o painel recolhe e a tela recalcula.</p>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S1c TABELA ROLADA ============ -->
+    <figure id="tela-tabela">
+      <div class="phone"><div class="screen" id="telaTabela"></div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 1c</span>Tabela rolada para a direita</h2>
+        <p>A mesma tabela da Tela 1 depois de arrastar para o lado: o nome do vendedor fica fixo e aparecem desconto, cadastros, PMR, clientes, pedidos, mix e venda média.</p>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S2 CLIENTES ============ -->
+    <figure id="tela-clientes">
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div>
+        <div class="appbar"><div class="logo filtro-btn" title="Filtros">BI<i class="funil">▾</i></div><div class="who"><b>Clientes sem compra</b><span>Equipe · atualizado 28/11 às 07:15</span></div><div class="avatar">SF</div></div>
+        <div class="body">
+          <div><div class="sub" style="margin-bottom:6px;font-weight:600">Sem comprar há mais de</div>
+            <div class="chips"><span class="chip">20 dias</span><span class="chip on">30 dias</span><span class="chip">60 dias</span><span class="chip">90 dias</span></div></div>
+          <div class="fin3">
+            <div class="card"><span class="sub">Clientes parados</span><b class="num">759</b><span class="sub">43% de 1.749 clientes</span></div>
+            <div class="card"><span class="sub">Compravam por mês</span><b class="num" style="color:var(--a-red)">R$ 120.138</b><span class="sub">venda em risco</span></div>
+          </div>
+          <div class="row between"><span class="sub">Ordenar: <b style="color:var(--a-ink)">venda em risco</b> ▾</span><span class="sub">por vendedor</span></div>
+          <div class="card lst" id="listaClientes"></div>
+        </div>
+        <nav class="tabs" data-on="2"></nav>
+      </div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 2</span>Clientes sem compra por vendedor</h2>
+        <p>Quantos clientes cada vendedor deixou parar e quanto eles compravam por mês. Mostra onde está a maior venda em risco.</p>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S3 PEDIDOS ============ -->
+    <figure id="tela-pedidos">
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div>
+        <div class="appbar"><div class="logo filtro-btn" title="Filtros">BI<i class="funil">▾</i></div><div class="who"><b>Pedidos da equipe</b><span>Novembro · atualizado 28/11 às 07:15</span></div><div class="avatar">SF</div></div>
+        <div class="body">
+          <div class="fin3">
+            <div class="card"><span class="sub">Em aberto</span><b class="num" style="color:#A3660A">67 pedidos</b><span class="sub num">R$ 59.324</span></div>
+            <div class="card"><span class="sub">Bloqueados</span><b class="num" style="color:var(--a-red)">5 pedidos</b><span class="sub">3 vendedores</span></div>
+          </div>
+          <div class="card" style="border-left:4px solid var(--a-red)">
+            <div class="row between"><p class="h">Bloqueados</p><span class="pill p-red">resolver hoje</span></div>
+            <div class="lst" style="padding:4px 0 0" id="listaBloq"></div>
+          </div>
+          <div class="row between"><span class="sub">Em aberto por vendedor</span><span class="sub">valor ▾</span></div>
+          <div class="card lst" id="listaAbertos"></div>
+        </div>
+        <nav class="tabs" data-on="3"></nav>
+      </div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 3</span>Pedidos da equipe</h2>
+        <p>Bloqueados primeiro, para o supervisor destravar com o crédito. Depois, quanto cada vendedor tem em aberto esperando faturar.</p>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S4 TITULOS ============ -->
+    <figure id="tela-titulos">
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div>
+        <div class="appbar"><div class="logo filtro-btn" title="Filtros">BI<i class="funil">▾</i></div><div class="who"><b>Títulos vencidos</b><span>Equipe · atualizado 28/11 às 07:15</span></div><div class="avatar">SF</div></div>
+        <div class="body">
+          <div class="fin3">
+            <div class="card"><span class="sub">Vencido na equipe</span><b class="num" style="color:var(--a-red)">R$ 78.305</b><span class="sub">149 clientes</span></div>
+            <div class="card"><span class="sub">Concentração</span><b class="num">44%</b><span class="sub">em 2 vendedores</span></div>
+          </div>
+          <div class="row between"><span class="sub">Ordenar: <b style="color:var(--a-ink)">valor vencido</b> ▾</span><span class="sub">maior atraso</span></div>
+          <div class="card lst" id="listaTitulos"></div>
+        </div>
+        <nav class="tabs" data-on="4"></nav>
+      </div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 4</span>Títulos vencidos por vendedor</h2>
+        <p>Quanto cada carteira tem vencido, em quantos clientes e o título mais antigo. Atraso acima de 90 dias aparece em vermelho.</p>
+      </figcaption>
+    </figure>
+
+    <!-- ============ S5 RAIO-X ============ -->
+    <figure id="tela-vendedor">
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div>
+        <div class="appbar"><div class="logo" data-go="tela-equipe" title="Voltar">‹</div><div class="who"><b>Raio-x do vendedor</b><span>Equipe · atualizado 28/11 às 07:15</span></div><div class="avatar">SF</div></div>
+        <div class="body">
+          <div class="card">
+            <div class="row"><div class="ini" style="background:var(--a-blue-soft);color:var(--a-blue);width:44px;height:44px;font-size:14px">CB</div>
+              <div style="flex:1;min-width:0"><b style="font-size:14px">Carlos Bastos Garcia</b><div class="sub">RCA 1808 · 132 clientes · 12º no ranking</div></div><span class="pill p-amber">87,2%</span></div>
+            <div class="trk" style="margin-top:12px"><i style="width:87.2%;background:#E89A1C"></i><b style="left:94.7%"></b></div>
+            <div class="row between sub" style="margin-top:6px"><span class="num">R$ 38.760 de R$ 44.433</span><span>falta R$ 5.673</span></div>
+          </div>
+          <div class="meta3">
+            <div><span class="sub">Positivação</span><b class="num">77/132</b><span class="sub">58%</span></div>
+            <div><span class="sub">Ticket médio</span><b class="num">R$ 288</b><span class="sub" style="color:var(--a-red)">−14% x out</span></div>
+            <div><span class="sub">Pedidos</span><b class="num">134</b><span class="sub">no mês</span></div>
+          </div>
+          <div class="card">
+            <p class="h">O que pede atenção</p>
+            <div class="lst" style="padding:4px 0 0">
+              <div><div class="row between"><span class="nm">51 clientes sem compra há +30 dias</span><span class="pill p-red">R$ 8.403/mês</span></div><span class="sub">Maior: Padaria Caravela Varejo, R$ 3.398/mês, 66 dias parada</span></div>
+              <div><div class="row between"><span class="nm">R$ 3.513 vencido em 12 clientes</span><span class="pill p-amber">até 31 dias</span></div><span class="sub">Maior: Atacadão Vila Nova Brasil, R$ 1.504,57</span></div>
+              <div><div class="row between"><span class="nm">2 pedidos bloqueados</span><span class="pill p-red">R$ 41,21</span></div><span class="sub">Minimercado Beija-Flor Mix e Frigorífico Ouro Branco Mix</span></div>
+              <div><div class="row between"><span class="nm">20 clientes com crédito bloqueado</span><span class="pill p-blue">rever limite</span></div><span class="sub">Vendas a prazo travadas nesses clientes</span></div>
+            </div>
+          </div>
+          <div class="card" style="background:var(--a-blue-soft);border-color:#C9D6F5;font-size:12px">Último dia útil: bateu <b>203%</b> da meta do dia (R$ 4.739). Para fechar o mês precisa de <b>R$ 5.673</b> na segunda.</div>
+          <div class="acts"><span class="wa">WhatsApp do vendedor</span><span>Ver telas dele</span></div>
+        </div>
+        <nav class="tabs" data-on="1"></nav>
+      </div></div>
+      <figcaption>
+        <h2><span class="tag">Tela 5</span>Raio-x do vendedor</h2>
+        <p>Abre ao tocar no vendedor. Junta meta, positivação, clientes parados, vencido, pedidos bloqueados e crédito: a pauta da conversa com ele. "Ver telas dele" abre as mesmas telas do perfil vendedor.</p>
+      </figcaption>
+    </figure>
+<figure id="tela-fornecedores"><div class="phone"><div class="screen"><div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div><div class="appbar"><div class="logo filtro-btn" title="Filtros">BI<i class="funil">▾</i></div><div class="who"><b>Fornecedores</b><span>Equipe da Sandra · 18 vendedores · atualizado 07:15</span></div><div class="avatar">SF</div></div><div class="body"><div class="periodo"><div><span>Período</span><b>Mês atual até ontem</b></div><div><span>Dados até</span><b>28/11</b></div><div><span>Final</span><b>30/11</b></div><div class="faltam"><span>Faltam</span><b>1 dia útil</b></div></div><div class="card hero azul"><div class="row between"><span class="sub">Fornecedores · novembro</span><span class="pill" style="background:rgba(255,255,255,.14);color:#fff">Meta por fornecedor</span></div><div class="row between" style="margin-top:8px;align-items:flex-end"><div><span class="sub">Realizado</span><b class="num" style="display:block;font-family:var(--display);font-size:22px">R$ 773.577</b><span class="sub">meta R$ 810.748</span></div><b style="font-family:var(--display);font-size:26px;color:#FFD38A">95,4%</b></div><div class="bar" style="background:rgba(255,255,255,.15);margin-top:8px"><i style="width:95.4%;background:#5BD69A"></i></div><div class="ind-grid"><div><span>vs nov/25</span><b>▲ 11,8%</b></div><div><span>Ano vs 2025</span><b>▲ 34,1%</b></div><div><span>Bateram a meta</span><b>3 de 8</b></div><div><span>Clientes</span><b>597</b></div><div><span>Produtos</span><b>1.470</b></div><div><span>Fornecedores</span><b>8+</b></div></div></div><div class="leitura"><b>Leitura</b> 3 de 8 fornecedores com meta já bateram. O maior é <b>Zenolux Higiene E Limpeza</b> (R$ 129.139). Maior crescimento no mês: <span class="bom">Bobepura Alimentos (+240,7%)</span>. No ano, atenção para <span class="alerta">Covenare Prod. Alimentícios (-3,2%)</span>.</div><div class="row between"><span class="sub"><b style="color:var(--a-ink)">Fornecedores</b> · maior venda</span><span class="sub">┃ ritmo de hoje 94,7%</span></div><div class="card" style="padding:4px 14px"><div class="forn"><div class="topo"><span class="nm">ZENOLUX HIGIENE E LIMPEZA</span><span class="vl num">R$ 129.139</span></div><div class="trk2"><i style="width:100.0%;background:#14955B"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 94.500</span><span>373 clientes · 42 produtos</span></div><div class="chips2"><span class="pill p-green">137% da meta</span><span class="sub">mês</span><span class="pill p-red">▼ 3,5%</span><span class="sub">ano</span><span class="pill p-green">▲ 41,8%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div><div class="forn"><div class="topo"><span class="nm">MIBETOP DISTRIBUIDORA</span><span class="vl num">R$ 107.824</span></div><div class="trk2"><i style="width:82.5%;background:#D33F3F"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 130.725</span><span>411 clientes · 122 produtos</span></div><div class="chips2"><span class="pill p-red">82% da meta</span><span class="sub">mês</span><span class="pill p-green">▲ 3,7%</span><span class="sub">ano</span><span class="pill p-green">▲ 15,6%</span><span class="rx" data-go="tela-raiox" tabindex="0">Raio-x ›</span></div></div><div class="forn"><div class="topo"><span class="nm">SANOARTE BEBIDAS</span><span class="vl num">R$ 75.345</span></div><div class="trk2"><i style="width:56.2%;background:#D33F3F"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 134.127</span><span>324 clientes · 101 produtos</span></div><div class="chips2"><span class="pill p-red">56% da meta</span><span class="sub">mês</span><span class="pill p-red">▼ 12,9%</span><span class="sub">ano</span><span class="pill p-green">▲ 24,2%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div><div class="forn"><div class="topo"><span class="nm">BOBEPURA ALIMENTOS</span><span class="vl num">R$ 55.721</span></div><div class="trk2"><i style="width:100.0%;background:#14955B"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 32.508</span><span>133 clientes · 22 produtos</span></div><div class="chips2"><span class="pill p-green">171% da meta</span><span class="sub">mês</span><span class="pill p-green">▲ 240,7%</span><span class="sub">ano</span><span class="pill p-green">▲ 3032,0%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div><div class="forn"><div class="topo"><span class="nm">COVENARE PROD. ALIMENTÍCIOS</span><span class="vl num">R$ 44.362</span></div><div class="trk2"><i style="width:100.0%;background:#14955B"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 36.603</span><span>193 clientes · 41 produtos</span></div><div class="chips2"><span class="pill p-green">121% da meta</span><span class="sub">mês</span><span class="pill p-green">▲ 16,8%</span><span class="sub">ano</span><span class="pill p-red">▼ 3,2%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div><div class="forn"><div class="topo"><span class="nm">VAVOLAR FOODS DO BRASIL</span><span class="vl num">R$ 40.501</span></div><div class="trk2"><i style="width:73.1%;background:#D33F3F"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 55.436</span><span>142 clientes · 99 produtos</span></div><div class="chips2"><span class="pill p-red">73% da meta</span><span class="sub">mês</span><span class="pill p-green">▲ 6,9%</span><span class="sub">ano</span><span class="pill p-green">▲ 17,4%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div><div class="forn"><div class="topo"><span class="nm">RITILAR BEBIDAS</span><span class="vl num">R$ 35.142</span></div><div class="trk2"><i style="width:79.7%;background:#D33F3F"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 44.100</span><span>257 clientes · 49 produtos</span></div><div class="chips2"><span class="pill p-red">80% da meta</span><span class="sub">mês</span><span class="pill p-green">▲ 100,6%</span><span class="sub">ano</span><span class="pill p-green">▲ 1259,9%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div><div class="forn"><div class="topo"><span class="nm">KIVONARE IND. E COM.</span><span class="vl num">R$ 33.844</span></div><div class="trk2"><i style="width:85.6%;background:#D33F3F"></i><b style="left:94.7%"></b></div><div class="sub num" style="display:flex;justify-content:space-between"><span>meta R$ 39.519</span><span>261 clientes · 48 produtos</span></div><div class="chips2"><span class="pill p-red">86% da meta</span><span class="sub">mês</span><span class="pill p-red">▼ 2,6%</span><span class="sub">ano</span><span class="pill p-green">▲ 23,0%</span><span class="rx off" title="No protótipo, só a Mibetop está ligada">Raio-x</span></div></div></div><div class="sub" style="text-align:center">Toque em <b>Raio-x</b> para ver produtos, categorias e clientes do fornecedor.</div></div><nav class="tabs" data-on="-1"></nav></div></div><figcaption><h2><span class="tag">Fornecedores</span>Desempenho por fornecedor</h2><p>Total da carteira por fornecedor: quanto vendeu, meta e % (quando o cliente tem meta por fornecedor), positivação de clientes e produtos, crescimento sobre o mesmo mês do ano anterior e no acumulado do ano. Toque em Raio-x para detalhar.</p></figcaption></figure>
+<figure id="tela-raiox"><div class="phone"><div class="screen"><div class="status"><span>9:41</span><span class="notch"></span><span>●●● 5G</span></div><div class="appbar"><div class="logo" data-go="tela-fornecedores" title="Voltar">‹</div><div class="who"><b>Raio-x do fornecedor</b><span>Fornecedores · atualizado 07:15</span></div><div class="avatar">SF</div></div><div class="body"><div class="card"><div class="row"><div class="ini" style="background:var(--a-blue-soft);color:var(--a-blue);width:44px;height:44px">MB</div><div style="flex:1;min-width:0"><b style="font-size:14px">Mibetop Distribuidora</b><div class="sub">Equipe da Sandra · 18 vendedores</div></div></div><div class="chips2" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:10px"><span class="pill p-red">82,5% da meta</span><span class="pill p-green">▲ 3,7% vs nov/25</span><span class="pill p-green">▲ 15,6% no ano</span></div></div><div class="mini"><div><span>Realizado</span><b>R$ 107,8k</b></div><div><span>Meta forn.</span><b>R$ 130,7k</b></div><div><span>Tendência</span><b>87%</b></div><div><span>Falta</span><b>R$ 22,9k</b></div><div><span>Clientes</span><b>411</b><span>+22 vs nov/25</span></div><div><span>Produtos</span><b>122</b><span>-11 vs nov/25</span></div><div><span>Nov/25</span><b>R$ 104,0k</b></div><div><span>Ano</span><b>R$ 1,42M</b></div></div><div class="leitura"><b>Leitura</b> Mibetop Distribuidora está em <b>82,5%</b> da meta, crescendo <b>3,7%</b> sobre novembro/25. Carro-chefe: <b>Veja Rizamix Especial</b>. Maior alta: <span class="bom">Veja Kililia Light</span>. Queda: <span class="alerta">Fezalar Davoflor Natural (-40,5%)</span>, vale ofertar aos 73 clientes que compram. Ganhou 22 clientes no fornecedor.</div><div class="card"><div class="row between"><p class="h">Mês a mês</p><span class="sub">2026 × 2025 × meta</span></div><svg viewBox="0 0 340 190" width="100%" aria-label="Evolução mensal"><line x1="8" x2="332" y1="156.0" y2="156.0" stroke="#E3E7EF"/><polyline points="21.5,69.5 48.5,79.2 75.5,66.5 102.5,61.5 129.5,50.7 156.5,91.0 183.5,68.7 210.5,67.4 237.5,52.0 264.5,54.2 291.5,69.9 318.5,82.5" fill="none" stroke="#9AA6BE" stroke-width="1.2" stroke-dasharray="3 3"/><rect x="11.0" y="57.0" width="21.0" height="99.0" rx="3" fill="#D33F3F" fill-opacity=".88"/><text x="21.5" y="53.0" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">86%</text><line x1="9.0" x2="34.0" y1="41.5" y2="41.5" stroke="#13233F" stroke-width="1.6"/><circle cx="21.5" cy="69.5" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="21.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Jan</text><text x="21.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">123,6k</text><rect x="38.0" y="57.0" width="21.0" height="99.0" rx="3" fill="#14955B" fill-opacity=".88"/><text x="48.5" y="53.0" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">111%</text><line x1="36.0" x2="61.0" y1="67.1" y2="67.1" stroke="#13233F" stroke-width="1.6"/><circle cx="48.5" cy="79.2" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="48.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Fev</text><text x="48.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">123,6k</text><rect x="65.0" y="47.6" width="21.0" height="108.4" rx="3" fill="#14955B" fill-opacity=".88"/><text x="75.5" y="43.6" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">105%</text><line x1="63.0" x2="88.0" y1="52.2" y2="52.2" stroke="#13233F" stroke-width="1.6"/><circle cx="75.5" cy="66.5" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="75.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Mar</text><text x="75.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">135,4k</text><rect x="92.0" y="59.7" width="21.0" height="96.3" rx="3" fill="#E89A1C" fill-opacity=".88"/><text x="102.5" y="55.7" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">91%</text><line x1="90.0" x2="115.0" y1="50.4" y2="50.4" stroke="#13233F" stroke-width="1.6"/><circle cx="102.5" cy="61.5" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="102.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Abr</text><text x="102.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">120,2k</text><rect x="119.0" y="31.9" width="21.0" height="124.1" rx="3" fill="#14955B" fill-opacity=".88"/><text x="129.5" y="27.9" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">105%</text><text x="129.5" y="14" text-anchor="middle" font-size="8" font-weight="800" fill="#14955B">▲ maior</text><line x1="117.0" x2="142.0" y1="37.4" y2="37.4" stroke="#13233F" stroke-width="1.6"/><circle cx="129.5" cy="50.7" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="129.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Mai</text><text x="129.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">154,9k</text><rect x="146.0" y="67.1" width="21.0" height="88.9" rx="3" fill="#D33F3F" fill-opacity=".88"/><text x="156.5" y="63.1" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">80%</text><line x1="144.0" x2="169.0" y1="44.3" y2="44.3" stroke="#13233F" stroke-width="1.6"/><circle cx="156.5" cy="91.0" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="156.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Jun</text><text x="156.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">111,0k</text><rect x="173.0" y="38.5" width="21.0" height="117.5" rx="3" fill="#14955B" fill-opacity=".88"/><text x="183.5" y="34.5" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">108%</text><line x1="171.0" x2="196.0" y1="46.8" y2="46.8" stroke="#13233F" stroke-width="1.6"/><circle cx="183.5" cy="68.7" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="183.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Jul</text><text x="183.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">146,7k</text><rect x="200.0" y="61.5" width="21.0" height="94.5" rx="3" fill="#D33F3F" fill-opacity=".88"/><text x="210.5" y="57.5" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">90%</text><line x1="198.0" x2="223.0" y1="51.0" y2="51.0" stroke="#13233F" stroke-width="1.6"/><circle cx="210.5" cy="67.4" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="210.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Ago</text><text x="210.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">118,0k</text><rect x="227.0" y="44.8" width="21.0" height="111.2" rx="3" fill="#14955B" fill-opacity=".88"/><text x="237.5" y="40.8" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">102%</text><line x1="225.0" x2="250.0" y1="47.2" y2="47.2" stroke="#13233F" stroke-width="1.6"/><circle cx="237.5" cy="52.0" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="237.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Set</text><text x="237.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">138,9k</text><rect x="254.0" y="45.6" width="21.0" height="110.4" rx="3" fill="#E89A1C" fill-opacity=".88"/><text x="264.5" y="41.6" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">99%</text><line x1="252.0" x2="277.0" y1="44.8" y2="44.8" stroke="#13233F" stroke-width="1.6"/><circle cx="264.5" cy="54.2" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="264.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Out</text><text x="264.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">137,9k</text><rect x="281.0" y="69.6" width="21.0" height="86.4" rx="3" fill="#D33F3F" fill-opacity="1"/><text x="291.5" y="65.6" text-anchor="middle" font-size="7.6" font-weight="700" fill="#13233F">82%</text><text x="291.5" y="14.0" text-anchor="middle" font-size="8" font-weight="800" fill="#D33F3F">▼ menor</text><line x1="279.0" x2="304.0" y1="51.3" y2="51.3" stroke="#13233F" stroke-width="1.6"/><circle cx="291.5" cy="69.9" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="291.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="700">Nov</text><text x="291.5" y="181" text-anchor="middle" font-size="7" fill="#64708A">107,8k</text><circle cx="318.5" cy="82.5" r="2.6" fill="#fff" stroke="#64708A" stroke-width="1.4"/><text x="318.5" y="170" text-anchor="middle" font-size="8.5" fill="#64708A" font-weight="400">Dez</text></svg><div class="legenda"><span><i style="background:#14955B"></i>bateu</span><span><i style="background:#E89A1C"></i>90–99%</span><span><i style="background:#D33F3F"></i>abaixo</span><span><i class="traco"></i>meta do fornecedor</span><span><i class="bola"></i>ano anterior</span></div></div><div class="card"><div class="row between"><p class="h">Produtos mais vendidos</p><span class="sub">vs nov/25</span></div><div class="prod"><span class="nm">1. Veja Rizamix Especial</span><span class="v num">R$ 11.120</span><span class="sub">99 clientes · 10,3% do fornecedor</span><span style="text-align:right"><span class="pill p-red">▼ 2,3%</span></span></div><div class="prod"><span class="nm">2. Fezalar Rivelux Mais</span><span class="v num">R$ 6.972</span><span class="sub">88 clientes · 6,5% do fornecedor</span><span style="text-align:right"><span class="pill p-red">▼ 0,8%</span></span></div><div class="prod"><span class="nm">3. Veja Kililia Light</span><span class="v num">R$ 6.727</span><span class="sub">98 clientes · 6,2% do fornecedor</span><span style="text-align:right"><span class="pill p-green">▲ 2,1%</span></span></div><div class="prod"><span class="nm">4. Veja Rareviva Clássico</span><span class="v num">R$ 5.270</span><span class="sub">93 clientes · 4,9% do fornecedor</span><span style="text-align:right"><span class="pill p-red">▼ 22,8%</span></span></div><div class="prod"><span class="nm">5. Veja Jumiclean Light</span><span class="v num">R$ 4.630</span><span class="sub">86 clientes · 4,3% do fornecedor</span><span style="text-align:right"><span class="pill p-red">▼ 17,4%</span></span></div><div class="prod"><span class="nm">6. Fezalar Davoflor Natural</span><span class="v num">R$ 3.905</span><span class="sub">73 clientes · 3,6% do fornecedor</span><span style="text-align:right"><span class="pill p-red">▼ 40,5%</span></span></div></div><div class="card"><div class="row between"><p class="h">Categorias (seções)</p><span class="sub">vs nov/25</span></div><div class="secao"><div class="l"><b>Neraprime Vmu</b><span class="num">R$ 34.632 <span class="pill p-red">▼ 7,9%</span></span></div><div class="trk2" style="height:7px"><i style="width:100%;background:#1F4FD1;opacity:.75"></i></div><span class="sub">10 produtos vendidos</span></div><div class="secao"><div class="l"><b>Neraprime Vps</b><span class="num">R$ 18.003 <span class="pill p-green">▲ 123,9%</span></span></div><div class="trk2" style="height:7px"><i style="width:52%;background:#1F4FD1;opacity:.75"></i></div><span class="sub">25 produtos vendidos</span></div><div class="secao"><div class="l"><b>Fezalar Líquidos</b><span class="num">R$ 16.032 <span class="pill p-red">▼ 24,2%</span></span></div><div class="trk2" style="height:7px"><i style="width:46%;background:#1F4FD1;opacity:.75"></i></div><span class="sub">11 produtos vendidos</span></div><div class="secao"><div class="l"><b>Neraprime Vlp</b><span class="num">R$ 5.686 <span class="pill p-green">▲ 1,9%</span></span></div><div class="trk2" style="height:7px"><i style="width:16%;background:#1F4FD1;opacity:.75"></i></div><span class="sub">12 produtos vendidos</span></div></div><div class="acts"><span>Detalhes completos no BI ›</span></div></div><nav class="tabs" data-on="-1"></nav></div></div><figcaption><h2><span class="tag">Raio-x</span>Raio-x do fornecedor</h2><p>Abre ao tocar no fornecedor. Mostra meta, tendência, clientes e produtos positivados contra o ano anterior, a evolução mês a mês, os produtos mais vendidos (cresceram ou caíram) e as categorias. O detalhe completo continua no BI.</p></figcaption></figure>
+  </div>
+
+  <div class="notes">
+    <section>
+      <h3>Como funciona o perfil supervisor</h3>
+      <ul>
+        <li>Mesmo app e mesmo visual do vendedor. Muda o login e o que ele enxerga.</li>
+        <li>O supervisor vê todos os vendedores do seu código de supervisor.</li>
+        <li>Em qualquer lista, tocar no vendedor abre o raio-x; dali, "Ver telas dele" abre as telas do perfil vendedor daquela pessoa.</li>
+        <li><b>Perfil gerente:</b> as mesmas telas, uma linha por supervisor em vez de vendedor.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>De onde vem cada número (portfólio)</h3>
+      <ul>
+        <li><b>Equipe:</b> vendedores com pedido no mês para PEDIDOS[CODSUPERVISOR] = 9116.</li>
+        <li><b>Meta e realizado:</b> mesmas regras do vendedor, somadas por vendedor.</li>
+        <li><b>Clientes sem compra:</b> clientes do RCA com última compra antes de 29/10; média mensal de maio a outubro.</li>
+        <li><b>Pedidos:</b> PEDIDOS[POSICAO] diferente de F; bloqueado = B.</li>
+        <li><b>Títulos:</b> 1219_contas_areceber sem DTPAG e DTVENC anterior a hoje; maior atraso = título vencido mais antigo.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Regras visuais</h3>
+      <ul>
+        <li>Verde = batendo, azul = no ritmo, âmbar = um pouco abaixo, vermelho = muito abaixo ou vencido há mais de 90 dias.</li>
+        <li>Marca vertical na barra = ritmo de hoje (dias úteis decorridos ÷ dias úteis do mês).</li>
+        <li>Cor de destaque do perfil supervisor: azul-marinho, para não confundir com o app do vendedor.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  var k=function(v){return 'R$ '+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k'};
+  var IC={
+    inicio:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+    eq:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    cli:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/>',
+    ped:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+    fin:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+    alerta:'<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+    posit:'<path d="M4 12l5 5L20 6"/>'
+  };
+  var tabs=[['Início',IC.inicio,'tela-capa'],['Equipe',IC.eq,'tela-equipe'],['Clientes',IC.cli,'tela-clientes'],['Pedidos',IC.ped,'tela-pedidos'],['Títulos',IC.fin,'tela-titulos']];
+  document.querySelectorAll('nav.tabs').forEach(function(n){
+    var on=+n.dataset.on;
+    n.innerHTML=tabs.map(function(t,i){return '<div class="'+(i===on?'on':'')+'" data-go="'+t[2]+'" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+t[1]+'</svg>'+t[0]+'</div>'}).join('');
+  });
+
+  var menu=[
+    ['Meta por vendedor','10 de 16 batendo','#E1F4EA','#14955B',IC.eq,'tela-equipe'],
+    ['Abaixo do ritmo','5 vendedores','#FBE6E6','#D33F3F',IC.alerta,'tela-equipe'],
+    ['Clientes sem compra','759 há +30 dias','#FDF2DF','#A3660A',IC.cli,'tela-clientes'],
+    ['Pedidos da equipe','67 abertos · 5 bloqueados','#EEF0F4','#13233F',IC.ped,'tela-pedidos'],
+    ['Títulos vencidos','R$ 78,3k na equipe','#FBE6E6','#D33F3F',IC.fin,'tela-titulos'],
+    ['Fornecedores','6 de 8 abaixo da meta','#E7EDFC','#1F4FD1','<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>','tela-fornecedores']
+  ];
+  document.getElementById('menuCapa').innerHTML=menu.map(function(m){
+    return '<div class="card" data-go="'+m[5]+'" tabindex="0" style="display:flex;flex-direction:column;gap:8px;padding:12px"><div class="ini" style="background:'+m[2]+';color:'+m[3]+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+m[4]+'</svg></div><b style="font-size:12.5px;line-height:1.25">'+m[0]+'</b><span class="sub num">'+m[1]+'</span></div>';
+  }).join('');
+  var GO=function(n){return n==='Carlos Bastos Garcia'?' data-go="tela-vendedor" tabindex="0"':''};
+  var seta=function(n){return n==='Carlos Bastos Garcia'?' <span style="color:#1F4FD1">›</span>':''};
+
+  // ===== tabela de ritmo da equipe (dados até 28/11) =====
+  // vendedor, meta, ped. enviados, faturado, em aberto, desconto %, cadastros, PMR, clientes, pedidos, mix
+  var RT=[
+    ['Sabrina Lacerda Castro',79758,84053,68356,15697,-4.0,1,23.7,27,77,444],
+    ['Rogério Carvalho Cardoso',165501,124255,95493,35657,-7.3,0,27.9,6,44,210],
+    ['Carlos Bastos Garcia',44433,38760,34787,3523,-8.3,0,24.8,78,136,337],
+    ['Aline Ramos Freitas',45001,46636,45933,0,-4.5,0,24.9,98,170,321],
+    ['Lucas Campos Machado',57645,61522,59570,1952,-4.6,0,24.8,86,100,292],
+    ['Gabriel Barbosa Magalhães',45360,48881,47423,1397,-6.0,1,23.5,60,85,319],
+    ['Luana Peixoto Viana',61141,60587,59158,1240,-9.1,0,23.9,68,103,382],
+    ['Hugo Bezerra Duarte',26643,27772,26671,741,-6.1,2,24.0,70,116,286],
+    ['Fernanda Tenório Campos',40597,44815,43424,1271,-3.9,2,24.8,76,93,399],
+    ['Paulo Marques Santana',36767,58680,55539,3140,-8.2,0,24.3,40,76,415],
+    ['Douglas Rezende Marques',27846,14936,11997,2922,-6.5,0,21.4,29,34,249],
+    ['Márcia Toledo Coelho',17136,8594,8012,550,-4.8,2,23.6,25,35,172],
+    ['Carlos Cavalcanti Bittencourt',36004,36587,36058,127,-7.5,1,25.4,32,97,411],
+    ['Luana Matos Nascimento',31966,37277,37229,0,-5.0,0,22.1,61,87,326],
+    ['Humberto Siqueira Vieira',37178,37999,32950,4906,-4.9,0,24.6,46,82,439],
+    ['André Azevedo Sales',40950,33805,30631,3067,-5.3,0,12.0,41,75,376],
+    ['Thiago Gomes Farias',0,105,105,0,-1.2,0,19.0,1,1,15],
+    ['Wagner Peixoto Gomes',0,8315,8315,0,-8.6,0,24.9,10,10,152]
+  ];
+  var DIAS_REST=1, RITMO=94.7;
+  var nf=function(v){return Math.round(v).toLocaleString('pt-BR')};
+  var pcf=function(v){return v.toFixed(1).replace('.',',')+'%'};
+  RT.forEach(function(r){r.pc=r[1]?r[2]/r[1]*100:null; r.saldo=r[1]?Math.max(r[1]-r[2],0):0});
+  RT.sort(function(a,b){return (b.pc===null?-1:b.pc)-(a.pc===null?-1:a.pc)});
+  var T={meta:0,ped:0,fat:0,ab:0,cad:0,cli:0,peds:0,mix:0,pmr:0,descP:0,falta:0};
+  RT.forEach(function(r){T.meta+=r[1];T.ped+=r[2];T.fat+=r[3];T.ab+=r[4];T.cad+=r[6];T.cli+=r[8];T.peds+=r[9];T.mix+=r[10];T.pmr+=r[7]*r[9];T.descP+=r[5]*r[2];T.falta+=r.saldo});
+  var tpc=T.ped/T.meta*100, tend=T.ped/18*19;
+  var corPc=function(p){return p===null?'':(p>=100?'p-green':(p>=RITMO?'p-blue':(p>=80?'p-amber':'p-red')))};
+  var cab=['Vendedor','Meta','Ped. env.','Faturado','Em aberto','Fat+Abe','Saldo','Diária','%','Desc.','Cad.','PMR','Clientes','Pedidos','Mix','Vd méd.'];
+  var linha=function(r,i){
+    var go=r[0]==='Carlos Bastos Garcia'?' data-go="tela-vendedor" tabindex="0" class="link"':'';
+    return '<tr'+go+'><td class="fix">'+(r[1]?(i+1)+'. ':'')+r[0].split(' ').slice(0,2).join(' ')+(go?' ›':'')+'</td><td>'+(r[1]?nf(r[1]):'—')+'</td><td>'+nf(r[2])+'</td><td>'+nf(r[3])+'</td><td>'+nf(r[4])+'</td><td><b>'+nf(r[3]+r[4])+'</b></td><td class="'+(r.saldo>0?'neg':'')+'">'+(r[1]?nf(r.saldo):'—')+'</td><td>'+(r[1]?nf(r.saldo/DIAS_REST):'—')+'</td><td>'+(r.pc===null?'sem meta':'<span class="pill '+corPc(r.pc)+'">'+pcf(r.pc)+'</span>')+'</td><td>'+r[5].toFixed(1).replace('.',',')+'%</td><td>'+r[6]+'</td><td>'+r[7].toFixed(1).replace('.',',')+'</td><td>'+r[8]+'</td><td>'+r[9]+'</td><td>'+r[10]+'</td><td>'+nf(r[9]?r[2]/r[9]:0)+'</td></tr>';
+  };
+  var tot='<tr class="tot"><td class="fix">Total equipe</td><td>'+nf(T.meta)+'</td><td>'+nf(T.ped)+'</td><td>'+nf(T.fat)+'</td><td>'+nf(T.ab)+'</td><td>'+nf(T.fat+T.ab)+'</td><td class="neg">'+nf(Math.max(T.meta-T.ped,0))+'</td><td>'+nf(Math.max(T.meta-T.ped,0)/DIAS_REST)+'</td><td><span class="pill '+corPc(tpc)+'">'+pcf(tpc)+'</span></td><td>'+(T.descP/T.ped).toFixed(1).replace('.',',')+'%</td><td>'+T.cad+'</td><td>'+(T.pmr/T.peds).toFixed(1).replace('.',',')+'</td><td>'+T.cli+'</td><td>'+T.peds+'</td><td>'+Math.round(T.mix/RT.length)+'</td><td>'+nf(T.ped/T.peds)+'</td></tr>';
+  var tab=document.getElementById('tabRitmo');
+  if(tab){
+    tab.innerHTML='<thead><tr>'+cab.map(function(c,i){return '<th'+(i?'':' class="fix"')+'>'+c+'</th>'}).join('')+'</tr></thead><tbody>'+RT.map(linha).join('')+tot+'</tbody>';
+    var set=function(id,v){var e=document.getElementById(id);if(e)e.textContent=v};
+    set('eqPct',pcf(tpc)); set('eqReal','R$ '+nf(T.ped)); set('eqMeta','R$ '+nf(T.meta)); set('eqSaldo','R$ '+nf(Math.max(T.meta-T.ped,0)));
+    set('eqTend','R$ '+nf(tend)+' · '+pcf(tend/T.meta*100)); set('eqDiaria','R$ '+nf(T.falta/DIAS_REST)+'/dia');
+    document.getElementById('eqAnel').setAttribute('stroke-dasharray',(Math.min(tpc,100)*2.89).toFixed(1)+' 289');
+    var comMeta=RT.filter(function(r){return r.pc!==null});
+    set('eqBat',comMeta.filter(function(r){return r.pc>=100}).length+' de '+comMeta.length);
+    set('eqRit',comMeta.filter(function(r){return r.pc>=RITMO&&r.pc<100}).length);
+    set('eqAbx',comMeta.filter(function(r){return r.pc<RITMO}).length);
+    var g=[['Ped. enviados',nf(T.ped)],['Faturado',nf(T.fat)],['Em aberto',nf(T.ab)],['Fat + aberto',nf(T.fat+T.ab)],['Desconto',(T.descP/T.ped).toFixed(1).replace('.',',')+'%'],['Cadastros',T.cad],['PMR',(T.pmr/T.peds).toFixed(1).replace('.',',')+' dias'],['Clientes',nf(T.cli)+'/1.749'],['Pedidos',nf(T.peds)],['Mix médio',Math.round(T.mix/RT.length)],['Venda média','R$ '+nf(T.ped/T.peds)],['Positivação',Math.round(T.cli/1749*100)+'%']];
+    document.getElementById('eqGrid').innerHTML=g.map(function(x){return '<div><span>'+x[0]+'</span><b class="num">'+x[1]+'</b></div>'}).join('');
+  }
+  // clientes sem compra +30 dias: vendedor, parados, carteira, venda em risco/mês
+  var cl=[['Wagner Peixoto Gomes',63,83,25155],['Carlos Cavalcanti Bittencourt',53,86,16199],['Douglas Rezende Marques',65,95,9117],['Hugo Bezerra Duarte',100,170,8848],['Carlos Bastos Garcia',51,132,8403],['Luana Peixoto Viana',39,112,7192],['Márcia Toledo Coelho',47,75,7040],['Lucas Campos Machado',66,153,6651],['Gabriel Barbosa Magalhães',45,110,6260],['Fernanda Tenório Campos',79,157,5778],['Paulo Marques Santana',29,79,5465],['Sabrina Lacerda Castro',7,38,4425],['Aline Ramos Freitas',36,136,3574],['Luana Matos Nascimento',45,110,2267],['Humberto Siqueira Vieira',31,77,2238],['Thiago Gomes Farias',3,4,1526]];
+  document.getElementById('listaClientes').innerHTML=cl.map(function(v){
+    var pc=v[1]/v[2]*100, cor=pc>=60?'#D33F3F':(pc>=40?'#E89A1C':'#1F4FD1');
+    return '<div'+GO(v[0])+'><div class="row between"><span class="nm">'+v[0]+seta(v[0])+'</span><b class="num" style="color:#D33F3F;font-size:12.5px">'+k(v[3])+'/mês</b></div>'+
+      '<div class="trk"><i style="width:'+pc+'%;background:'+cor+'"></i></div>'+
+      '<div class="sub num" style="display:flex;justify-content:space-between"><span>'+v[1]+' de '+v[2]+' clientes parados</span><span>'+Math.round(pc)+'% da carteira</span></div></div>';
+  }).join('')+'<div class="sub">Rogério Carvalho Cardoso e André Azevedo Sales: nenhum cliente parado.</div>';
+
+  // pedidos
+  var bl=[['Carlos Bastos Garcia',2,41.21,'Minimercado Beija-Flor Mix, Frigorífico Ouro Branco Mix'],['André Azevedo Sales',2,45.90,'2 pedidos de 27/11'],['Lucas Campos Machado',1,23.61,'1 pedido de 27/11']];
+  document.getElementById('listaBloq').innerHTML=bl.map(function(v){
+    return '<div'+GO(v[0])+'><div class="row between"><span class="nm">'+v[0]+seta(v[0])+'</span><span class="pill p-red">'+v[1]+' · R$ '+v[2].toLocaleString('pt-BR',{minimumFractionDigits:2})+'</span></div><span class="sub">'+v[3]+'</span></div>';
+  }).join('');
+  var ab=[['Rogério Carvalho Cardoso',12,35657],['Sabrina Lacerda Castro',3,5009],['Carlos Bastos Garcia',4,3403],['Humberto Siqueira Vieira',4,2719],['Paulo Marques Santana',6,2413],['Douglas Rezende Marques',2,2214],['André Azevedo Sales',10,2109],['Lucas Campos Machado',10,1952],['Gabriel Barbosa Magalhães',5,1397],['Fernanda Tenório Campos',2,1271],['Márcia Toledo Coelho',4,550],['Luana Peixoto Viana',4,503],['Carlos Cavalcanti Bittencourt',1,127]];
+  document.getElementById('listaAbertos').innerHTML=ab.map(function(v){
+    return '<div'+GO(v[0])+' style="flex-direction:row;justify-content:space-between;align-items:center"><span class="nm">'+v[0]+seta(v[0])+'</span><span class="sub num" style="white-space:nowrap">'+v[1]+' ped. · <b style="color:#13233F">'+k(v[2])+'</b></span></div>';
+  }).join('');
+
+  // títulos: vendedor, vencido, clientes, maior atraso (dias)
+  var ti=[['Paulo Marques Santana',18263,10,323],['Rogério Carvalho Cardoso',16182,3,4],['Fernanda Tenório Campos',9820,15,104],['Lucas Campos Machado',7935,14,37],['Carlos Cavalcanti Bittencourt',4370,6,37],['Carlos Bastos Garcia',3513,12,31],['Márcia Toledo Coelho',2814,9,259],['Luana Matos Nascimento',2244,7,63],['Douglas Rezende Marques',2205,10,99],['Humberto Siqueira Vieira',1904,12,38],['Wagner Peixoto Gomes',1772,8,14],['Luana Peixoto Viana',1625,10,10],['Gabriel Barbosa Magalhães',1445,8,670],['Aline Ramos Freitas',1400,9,305]];
+  var maxV=18263;
+  document.getElementById('listaTitulos').innerHTML=ti.map(function(v){
+    var at=v[3]>90?'p-red':(v[3]>30?'p-amber':'p-blue');
+    return '<div'+GO(v[0])+'><div class="row between"><span class="nm">'+v[0]+seta(v[0])+'</span><b class="num" style="color:#D33F3F;font-size:12.5px">'+k(v[1])+'</b></div>'+
+      '<div class="trk"><i style="width:'+(v[1]/maxV*100)+'%;background:#D33F3F;opacity:.75"></i></div>'+
+      '<div class="row between"><span class="sub num">'+v[2]+' clientes com vencido</span><span class="pill '+at+'">mais antigo: '+v[3]+' dias</span></div></div>';
+  }).join('')+'<div class="sub">+ 4 vendedores com menos de R$ 1 mil vencido</div>';
+
+  // ===== filtros por tela (abrem ao tocar no logo) =====
+  // tipo: 'multi' (caixas), 'radio' (uma opção), 'busca', 'trava' (definido pela empresa)
+  var TV={n:'Tipo de venda',t:'multi',o:[['1 · Venda normal',1],['5 · Bonificação',1],['10 · Outro tipo (se o cliente usar)',0]],curto:['1','5','10']};
+  var PER={n:'Período',t:'radio',o:[['Mês atual até ontem',1],['Mês atual até hoje',0],['Mês anterior',0],['Personalizado',0]]};
+  var FIL={n:'Filial',t:'radio',o:[['Todas',1],['Filial 01',0],['Filial 02',0]]};
+  var VEND={n:'Vendedor',t:'busca',v:''};
+  var FILTROS={
+    fornecedores:[TV,PER,VEND,{n:'Fornecedor',t:'busca'}],
+    raiox:[PER,TV,VEND],
+    capa:[TV,PER,FIL],
+    equipe:[TV,PER,FIL,{n:'Situação do vendedor',t:'radio',o:[['Todos',1],['Abaixo do ritmo',0],['Batendo',0]]},VEND,{n:'Fornecedor',t:'busca'},{n:'Base da meta',t:'trava',o:[['Pedidos enviados',1]]}],
+    clientes:[TV,{n:'Faixa sem compra',t:'radio',o:[['+20 dias',0],['+30 dias',1],['+60 dias',0],['+90 dias',0]]},VEND],
+    pedidos:[{n:'Posição',t:'multi',o:[['Bloqueado',1],['Liberado',1],['Montado',1],['Pendente',1]]},TV,VEND],
+    titulos:[{n:'Atraso',t:'radio',o:[['Todos os vencidos',1],['Até 30 dias',0],['31 a 90 dias',0],['Mais de 90 dias',0]]},VEND],
+    vendedor:[PER,TV]
+  };
+  function chipsTexto(cfg){
+    return cfg.map(function(g){
+      if(g.t==='busca') return g.v?'<span class="fa">'+g.n+': '+g.v+'</span>':'';
+      var sel=g.o.filter(function(o){return o[1]}).map(function(o,i){return g.curto?g.curto[g.o.indexOf(o)]:o[0]});
+      if(g.t==='trava') return '<span class="fa">🔒 '+g.o[0][0]+'</span>';
+      return '<span class="fa">'+(g.t==='multi'?g.n+': ':'')+(sel.join(', ')||'nenhum')+'</span>';
+    }).join('');
+  }
+  function montaPainel(tela,cfg){
+    return '<div class="painel"><div class="topo"><b>Filtros</b><span class="fechar" data-acao="fechar">✕</span></div>'+
+      cfg.map(function(g,gi){
+        if(g.t==='busca') return '<div class="grupo"><span>'+g.n+'</span><div class="busca">🔍 '+(g.v||'Todos')+'</div></div>';
+        if(g.t==='trava') return '<div class="grupo"><span>'+g.n+'</span><div class="ops"><span class="op trava">🔒 '+g.o[0][0]+' · definido pela empresa</span></div></div>';
+        return '<div class="grupo"><span>'+g.n+'</span><div class="ops">'+g.o.map(function(o,oi){return '<span class="op'+(g.t==='radio'?' radio':'')+(o[1]?' on':'')+'" data-g="'+gi+'" data-o="'+oi+'"><i>'+(o[1]&&g.t==='multi'?'✓':'')+'</i>'+o[0]+'</span>'}).join('')+'</div></div>';
+      }).join('')+
+      '<div class="botoes"><span class="limpar" data-acao="limpar">Limpar</span><span class="aplicar" data-acao="aplicar">Aplicar</span></div></div>';
+  }
+  var original={};
+  document.querySelectorAll('figure').forEach(function(fig){
+    var tela=fig.id.replace('tela-',''), cfg=FILTROS[tela]&&JSON.parse(JSON.stringify(FILTROS[tela])), scr=fig.querySelector('.screen');
+    if(!cfg||!scr||scr.classList.contains('sheet-demo')) return;
+    original[tela]=JSON.stringify(cfg);
+    var bar=scr.querySelector('.filtros-ativos');
+    if(!bar){bar=document.createElement('div');bar.className='filtros-ativos';scr.querySelector('.appbar').after(bar)}
+    bar.innerHTML='<span>Filtros:</span>'+chipsTexto(cfg);
+    var sh=document.createElement('div');sh.className='sheet';sh.innerHTML=montaPainel(tela,cfg);scr.appendChild(sh);
+    var abre=function(e){e.stopPropagation();sh.classList.add('aberto')};
+    scr.querySelectorAll('.filtro-btn').forEach(function(b){b.addEventListener('click',abre)});
+    bar.addEventListener('click',abre);
+    sh.addEventListener('click',function(e){
+      e.stopPropagation();
+      var op=e.target.closest('.op'), ac=e.target.closest('[data-acao]');
+      if(e.target===sh){sh.classList.remove('aberto');return}
+      if(op&&!op.classList.contains('trava')){
+        var g=cfg[+op.dataset.g], o=+op.dataset.o;
+        if(g.t==='radio') g.o.forEach(function(x,i){x[1]=i===o?1:0}); else g.o[o][1]=g.o[o][1]?0:1;
+        sh.innerHTML=montaPainel(tela,cfg); return;
+      }
+      if(!ac) return;
+      if(ac.dataset.acao==='limpar'){var c=JSON.parse(original[tela]);cfg.length=0;c.forEach(function(x){cfg.push(x)});sh.innerHTML=montaPainel(tela,cfg);return}
+      if(ac.dataset.acao==='aplicar'){bar.innerHTML='<span>Filtros:</span>'+chipsTexto(cfg); if(window.aoFiltrar) window.aoFiltrar(tela,cfg);}
+      sh.classList.remove('aberto');
+    });
+  });
+  // tela de demonstração com o painel aberto (cópia da meta)
+  var demo=document.querySelector('.sheet-demo');
+  if(demo){
+    var base=document.querySelector('#tela-meta .screen, #tela-equipe .screen');
+    demo.innerHTML=base.innerHTML;
+    demo.querySelectorAll('.sheet').forEach(function(s){s.remove()});
+    var tela=base.closest('figure').id.replace('tela-',''), cfgD=JSON.parse(original[tela]);
+    if(cfgD[0]&&cfgD[0].t==='multi'){cfgD[0].o[1][1]=0}
+    var s2=document.createElement('div');s2.className='sheet aberto';s2.innerHTML=montaPainel(tela,cfgD);demo.appendChild(s2);
+  }
+  var tt=document.getElementById('telaTabela');
+  if(tt){var src=document.querySelector('#tela-equipe .screen');tt.innerHTML=src.innerHTML;tt.querySelectorAll('.sheet').forEach(function(x){x.remove()});
+    tt.querySelectorAll('[id]').forEach(function(x){x.removeAttribute('id')});
+    var w=tt.querySelector('.tabela-wrap'); var b=tt.querySelector('.body'); var keep=[w.previousElementSibling,w,w.nextElementSibling];
+    Array.from(b.children).forEach(function(c){if(keep.indexOf(c)<0)c.remove()});
+    setTimeout(function(){w.scrollLeft=9999},50);}
+
+  function solo(){
+    var h=location.hash.replace('#',''), png=/-png$/.test(h), m=h.match(/^(tela-[a-z]+)/);
+    var f=m&&document.getElementById(m[1]);
+    document.body.classList.toggle('solo',!!f);
+    document.body.classList.toggle('png',png);
+    document.querySelectorAll('figure').forEach(function(x){x.classList.toggle('show',x===f)});
+    if(f) window.scrollTo(0,0);
+  }
+  document.addEventListener('click',function(e){
+    var g=e.target.closest('[data-go]');
+    if(g){location.hash=g.dataset.go;return}
+    var ph=e.target.closest('figure');
+    if(ph&&!document.body.classList.contains('solo')) location.hash=ph.id;
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Enter'){var g=e.target.closest&&e.target.closest('[data-go]');if(g)location.hash=g.dataset.go}});
+  document.getElementById('voltar').addEventListener('click',function(){history.replaceState(null,'',location.pathname);solo()});
+  window.addEventListener('hashchange',solo); solo();
+})();
+</script>
