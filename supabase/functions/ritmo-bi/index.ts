@@ -186,32 +186,39 @@ const F = "VENDAS_RESUMO_FATURAMENTO";
 const M = "'353_CADASTRAR_META_DIARIA'";
 const T = "'1219_contas_areceber'";
 
-function filtrosPedido(f, c) {
-  return [
-    `${P}[CODUSUR] = ${c}`,
-    `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
-    f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
-    f.fornecedor ? `${P}[CODFORNEC] = ${f.fornecedor}` : null,
-  ].filter(Boolean);
-}
-
-// Uma linha por vendedor com todos os indicadores da tela de Ritmo
+// Uma linha por vendedor com todos os indicadores da tela de Ritmo do BI, mais uma linha
+// com codusur = 0 que é a equipe inteira (usada no total: mix distinto e PMR da equipe).
+// As regras foram conferidas, coluna por coluna, com a página Ritmo do BELPACK_COMERCIAL:
+//   Faturado = medida [Vl Faturados _HTML] (venda faturada − devoluções − devoluções avulsas)
+//   PMR      = medida [Prazo Medio Receb. _HTML BELPACK]
+//   Desc     = (valor do pedido ÷ valor de tabela − 1); PTABELA do pedido já é o valor de tabela da linha
+//              inteira (não multiplicar pela quantidade)
 export function consultaVendedores(rcas, f, p) {
-  const ped = (extra = []) => [...filtrosPedido(f, "c"), `${P}[DATA] >= _ini && ${P}[DATA] <= _fim`, ...extra].join(", ");
-  const fat = [
-    `${F}[CODUSUR] = c`,
-    `${F}[DTSAIDA] >= _ini && ${F}[DTSAIDA] <= _fim`,
-    `${F}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
-    `ISBLANK(${F}[DTCANCEL])`,
-    f.filial ? `${F}[CODFILIAL] = "${f.filial}"` : null,
-    f.fornecedor ? `${F}[CODFORNEC] = ${f.fornecedor}` : null,
+  const lista = `{${rcas.join(", ")}}`;
+  // c = 0 → todos os vendedores da lista; senão só o vendedor c
+  const quem = (coluna) => `${coluna} IN ${lista} && (c = 0 || ${coluna} = c)`;
+  const ped = (extra = []) =>
+    [
+      quem(`${P}[CODUSUR]`),
+      `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
+      f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
+      f.fornecedor ? `${P}[CODFORNEC] = ${f.fornecedor}` : null,
+      `${P}[DATA] >= _ini && ${P}[DATA] <= _fim`,
+      ...extra,
+    ]
+      .filter(Boolean)
+      .join(", ");
+  // Filtros pelas dimensões do modelo, do jeito que os segmentadores da página Ritmo filtram as medidas
+  const dims = [
+    `FILTER(ALL(PCUSUARI[CODUSUR]), ${quem("PCUSUARI[CODUSUR]")})`,
+    `FILTER(ALL(Calendario[Date]), Calendario[Date] >= _ini && Calendario[Date] <= _fim)`,
+    `TREATAS({${f.tipos.join(", ")}}, CONDVENDA[Tipo Venda])`,
+    f.filial ? `TREATAS({"${f.filial}"}, 'Nome Filial'[Cod])` : null,
+    f.fornecedor ? `TREATAS({${f.fornecedor}}, PCFORNEC[CODFORNEC])` : null,
   ]
     .filter(Boolean)
     .join(", ");
-  const meta = [`${M}[CODUSUR] = c`, `${M}[DATA] >= _mi && ${M}[DATA] <= _mf`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean).join(", ");
-  const tit = [`${T}[CODUSUR] = c`, `${T}[DTEMISSAO] >= _ini && ${T}[DTEMISSAO] <= _fim`, f.filial ? `${T}[CODFILIAL] = "${f.filial}"` : null]
-    .filter(Boolean)
-    .join(", ");
+  const meta = [quem(`${M}[CODUSUR]`), `${M}[DATA] >= _mi && ${M}[DATA] <= _mf`, f.filial ? `${M}[CODFILIAL] = "${f.filial}"` : null].filter(Boolean).join(", ");
   const col = (nome, expr) => `"${nome}", VAR c = [codusur] RETURN ${expr}`;
   return `DEFINE
   VAR _ini = ${dataDax(p.ini)}
@@ -220,19 +227,17 @@ export function consultaVendedores(rcas, f, p) {
   VAR _mf = ${dataDax(p.mesFim)}
 EVALUATE
 ADDCOLUMNS(
-  SELECTCOLUMNS({${rcas.join(", ")}}, "codusur", [Value]),
+  SELECTCOLUMNS({${[...rcas, 0].join(", ")}}, "codusur", [Value]),
   ${col("meta", `CALCULATE(SUM(${M}[VLVENDAPREV]), ${meta})`)},
   ${col("ped", `CALCULATE(SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), ${ped()})`)},
+  ${col("tabela", `CALCULATE(SUM(${P}[PTABELA]), ${ped()})`)},
   ${col("aberto", `CALCULATE(SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), ${ped([`${P}[POSICAO] <> "F"`])})`)},
   ${col("pedidos", `CALCULATE(DISTINCTCOUNT(${P}[NUMPED]), ${ped()})`)},
   ${col("clientes", `CALCULATE(DISTINCTCOUNT(${P}[CODCLI]), ${ped()})`)},
   ${col("mix", `CALCULATE(DISTINCTCOUNT(${P}[CODPROD]), ${ped()})`)},
-  ${col("fat", `CALCULATE(SUM(${F}[VLVENDA]), ${fat})`)},
-  ${col("desconto", `CALCULATE(SUM(${F}[Desconto]), ${fat})`)},
-  ${col("tabela", `CALCULATE(SUM(${F}[VLTABELA]), ${fat})`)},
-  ${col("prazo", `CALCULATE(SUMX(${T}, (${T}[DTVENC] - ${T}[DTEMISSAO]) * 1.0), ${tit})`)},
-  ${col("titulos", `CALCULATE(COUNTROWS(${T}), ${tit})`)},
-  ${col("cadastros", `CALCULATE(COUNTROWS(PCCLIENTE), PCCLIENTE[CODUSUR1] = c, PCCLIENTE[DTCADASTRO] >= _ini && PCCLIENTE[DTCADASTRO] < _fim + 1)`)},
+  ${col("fat", `CALCULATE([Vl Faturados _HTML], ${dims})`)},
+  ${col("pmr", `CALCULATE([Prazo Medio Receb. _HTML BELPACK], ${dims})`)},
+  ${col("cadastros", `CALCULATE(COUNTROWS(PCCLIENTE), ${quem("PCCLIENTE[CODUSUR1]")}, PCCLIENTE[DTCADASTRO] >= _ini && PCCLIENTE[DTCADASTRO] < _fim + 1)`)},
   "atualizado", MAX(Atualizacao[Data e Hora Certa])
 )`;
 }
@@ -254,6 +259,7 @@ export function consultaDias(rcas, f, p) {
 ADDCOLUMNS(
   CALENDAR(${dataDax(p.mesIni)}, ${dataDax(p.mesFim)}),
   "meta", VAR d = [Date] RETURN CALCULATE(SUM(${M}[VLVENDAPREV]), ${meta}),
+  "metaEmpresa", VAR d = [Date] RETURN CALCULATE(SUM(${M}[VLVENDAPREV]), ${M}[DATA] = d),
   "real", VAR d = [Date] RETURN CALCULATE(SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), ${ped})
 )`;
 }
@@ -675,80 +681,85 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 export function montarRitmo({ linhasV, linhasD, nomes, carteiras = new Map(), f, p, hoje }) {
   const dias = linhasD
-    .map((d) => ({ data: soDia(d.Date), meta: r2(num(d.meta)), realizado: r2(num(d.real)) }))
+    .map((d) => ({ data: soDia(d.Date), meta: r2(num(d.meta)), realizado: r2(num(d.real)), util: num(d.metaEmpresa) > 0 }))
     .filter((d) => d.data)
     .sort((a, b) => (a.data < b.data ? -1 : 1));
-  const uteis = dias.filter((d) => d.meta > 0);
+  // Dia útil = dia em que a empresa tem meta (como no BI: vale também para equipe sem meta)
+  const uteis = dias.filter((d) => d.util);
   const passados = uteis.filter((d) => d.data <= p.fim);
   const restantes = uteis.filter((d) => d.data > p.fim).length;
   const ritmo = uteis.length ? passados.length / uteis.length : 0;
   const ultimo = passados.at(-1) ?? null;
 
+  // Regras da página Ritmo do BI: a base do % é Faturado + Em aberto (não o pedido enviado);
+  // o saldo pode ficar negativo (passou da meta) e a diária é o saldo ÷ dias úteis que faltam.
+  const conta = ({ meta, ped, fat, aberto, pedidos, tabela }) => {
+    const fatAberto = r2(fat + aberto);
+    const saldo = r2(meta - fatAberto);
+    return {
+      fatAberto,
+      saldo,
+      diaria: restantes > 0 ? r2(saldo / restantes) : null,
+      pct: meta > 0 ? (fatAberto / meta) * 100 : null,
+      desconto: tabela > 0 ? (ped / tabela - 1) * 100 : null,
+      vendaMedia: pedidos > 0 ? r2(fatAberto / pedidos) : 0,
+      tendencia: passados.length > 0 ? r2((fatAberto / passados.length) * uteis.length) : fatAberto,
+    };
+  };
+  const equipe = linhasV.find((l) => num(l.codusur) === 0) ?? {};
   const vendedores = linhasV
+    .filter((l) => num(l.codusur) !== 0)
     .map((l) => {
       const codusur = num(l.codusur);
-      const meta = r2(num(l.meta));
-      const ped = r2(num(l.ped));
-      const fat = r2(num(l.fat));
-      const aberto = r2(num(l.aberto));
-      const pedidos = num(l.pedidos);
-      const saldo = Math.max(0, meta - ped);
+      const v = {
+        meta: r2(num(l.meta)),
+        ped: r2(num(l.ped)),
+        fat: r2(num(l.fat)),
+        aberto: r2(num(l.aberto)),
+        pedidos: num(l.pedidos),
+        tabela: r2(num(l.tabela)),
+      };
       return {
         codusur,
         nome: nomes.get(codusur) ?? `RCA ${codusur}`,
-        meta,
-        ped,
-        fat,
-        aberto,
-        fatAberto: r2(fat + aberto),
-        saldo: r2(saldo),
-        diaria: restantes > 0 ? r2(saldo / restantes) : null,
-        pct: meta > 0 ? (ped / meta) * 100 : null,
-        desconto: num(l.tabela) > 0 ? -(num(l.desconto) / num(l.tabela)) * 100 : null,
-        descontoValor: r2(num(l.desconto)),
-        tabela: r2(num(l.tabela)),
+        ...v,
+        ...conta(v),
         cadastros: num(l.cadastros),
-        pmr: num(l.titulos) > 0 ? num(l.prazo) / num(l.titulos) : null,
-        prazoSoma: num(l.prazo),
-        titulos: num(l.titulos),
+        pmr: l.pmr === null || l.pmr === undefined ? null : num(l.pmr),
         clientes: num(l.clientes),
         carteira: carteiras.get(codusur) ?? 0,
-        pedidos,
         mix: num(l.mix),
-        vendaMedia: pedidos > 0 ? r2(ped / pedidos) : 0,
-        tendencia: passados.length > 0 ? r2((ped / passados.length) * uteis.length) : ped,
       };
     })
-    // Quem não tem carteira, meta nem venda no período não aparece
-    .filter((x) => x.carteira > 0 || x.meta > 0 || x.ped > 0 || x.fat > 0)
-    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.ped - a.ped);
+    // Quem não tem carteira, meta nem pedido no período não aparece
+    // (como no BI: quem só teve devolução fica de fora da tabela e do total)
+    .filter((x) => x.carteira > 0 || x.meta > 0 || x.ped > 0)
+    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.fatAberto - a.fatAberto);
 
-  const soma = (k) => vendedores.reduce((s, x) => s + num(x[k]), 0);
-  const meta = r2(soma("meta"));
-  const ped = r2(soma("ped"));
-  const pedidos = soma("pedidos");
-  const tabela = soma("tabela");
-  const titulos = soma("titulos");
-  const total = {
-    meta,
-    ped,
+  // O total soma só quem o BI mostra: quem tem meta ou pedido no período
+  const doTotal = vendedores.filter((x) => x.meta > 0 || x.ped > 0);
+  const soma = (k) => doTotal.reduce((s, x) => s + num(x[k]), 0);
+  const comPmr = doTotal.filter((x) => x.pmr !== null);
+  const base = {
+    meta: r2(soma("meta")),
+    ped: r2(soma("ped")),
     fat: r2(soma("fat")),
     aberto: r2(soma("aberto")),
-    fatAberto: r2(soma("fatAberto")),
-    saldo: r2(Math.max(0, meta - ped)),
-    // Diária da equipe = soma das diárias de quem ainda não bateu
-    diaria: restantes > 0 ? r2(vendedores.reduce((s, x) => s + (x.diaria ?? 0), 0)) : null,
-    pct: meta > 0 ? (ped / meta) * 100 : null,
-    desconto: tabela > 0 ? -(soma("descontoValor") / tabela) * 100 : null,
-    cadastros: soma("cadastros"),
-    pmr: titulos > 0 ? soma("prazoSoma") / titulos : null,
-    clientes: soma("clientes"),
-    carteira: soma("carteira"),
-    pedidos,
-    mix: vendedores.length ? Math.round(soma("mix") / vendedores.length) : 0, // média do mix por vendedor
-    vendaMedia: pedidos > 0 ? r2(ped / pedidos) : 0,
-    tendencia: passados.length > 0 ? r2((ped / passados.length) * uteis.length) : ped,
+    pedidos: soma("pedidos"),
+    tabela: soma("tabela"),
   };
+  const total = {
+    ...base,
+    ...conta(base),
+    cadastros: soma("cadastros"),
+    // Como no BI: PMR do total = média simples dos PMRs dos vendedores; mix do total = soma dos mix
+    pmr: comPmr.length ? comPmr.reduce((s, x) => s + x.pmr, 0) / comPmr.length : null,
+    clientes: soma("clientes"),
+    carteira: vendedores.reduce((s, x) => s + num(x.carteira), 0),
+    mix: soma("mix"),
+    mixDistinto: num(equipe.mix), // produtos diferentes vendidos pela equipe (não aparece na Ritmo do BI)
+  };
+  const { meta } = base;
   const atualizado = linhasV.map((l) => l.atualizado).filter(Boolean).sort().at(-1) ?? null;
 
   return {

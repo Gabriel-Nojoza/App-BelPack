@@ -125,7 +125,13 @@ export default function TelaMeta({ codusur }: { codusur?: number } = {}) {
 
           <div className={styles.graficos}>
             <VendaPorDia dias={dados.dias} ate={p.fim} metaDia={p.metaDiaria} />
-            <Acumulado dias={dados.dias} ate={p.fim} meta={dados.total.meta} tendencia={dados.total.tendencia} />
+            {/* Gráficos em pedidos enviados por dia: a tendência do gráfico usa a mesma base */}
+            <Acumulado
+              dias={dados.dias}
+              ate={p.fim}
+              meta={dados.total.meta}
+              tendencia={p.diasPassados > 0 ? (dados.total.ped / p.diasPassados) * p.diasUteis : dados.total.ped}
+            />
           </div>
 
           <p className={v.dica}>

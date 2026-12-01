@@ -72,7 +72,7 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
   const temMeta = t.meta > 0;
   const pctMeta = t.pct ?? 0;
   const ritmo = p.ritmo * 100;
-  const bateu = temMeta && t.ped >= t.meta;
+  const bateu = temMeta && t.fatAberto >= t.meta; // como na Ritmo do BI: meta × faturado + aberto
   const pctTend = temMeta ? (t.tendencia / t.meta) * 100 : 0;
   // Vendeu para mais clientes do que tem na carteira (clientes de outro RCA): o % não faz sentido
   const positivacao = t.carteira > 0 && t.clientes <= t.carteira ? (t.clientes / t.carteira) * 100 : null;
@@ -87,7 +87,7 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
     ["PMR", t.pmr === null ? "–" : `${t.pmr.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} dias`],
     ["Clientes", `${inteiro(t.clientes)}/${inteiro(t.carteira)}`],
     ["Pedidos", inteiro(t.pedidos)],
-    [equipe ? "Mix médio" : "Mix", inteiro(t.mix)],
+    ["Mix", inteiro(t.mix)],
     ["Venda média", `R$ ${inteiro(t.vendaMedia)}`],
     ["Positivação", positivacao === null ? "–" : porcento(positivacao, 0)],
   ];
@@ -96,15 +96,15 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
     <div className={r.azul}>
       <div className={r.azulTopo}>
         <span>{titulo}</span>
-        <span className={r.pilula}>Base: pedidos enviados</span>
+        <span className={r.pilula}>Base: faturado + aberto</span>
       </div>
 
       <div className={r.anelLinha}>
         <Anel pct={temMeta ? pctMeta : 0} ritmo={p.diasRestantes > 0 ? ritmo : 0} />
         <div className={r.numeros}>
           <div>
-            <span>Realizado</span>
-            <b className={r.grande}>R$ {inteiro(t.ped)}</b>
+            <span>Faturado + aberto</span>
+            <b className={r.grande}>R$ {inteiro(t.fatAberto)}</b>
           </div>
           <div className={r.dupla}>
             <div>
@@ -113,7 +113,7 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
             </div>
             <div>
               <span>{bateu ? "Acima" : "Falta (saldo)"}</span>
-              <b style={{ color: bateu ? "#7fe3ae" : "#ffd38a" }}>{temMeta ? `R$ ${inteiro(Math.abs(t.meta - t.ped))}` : "–"}</b>
+              <b style={{ color: bateu ? "#7fe3ae" : "#ffd38a" }}>{temMeta ? `R$ ${inteiro(Math.abs(t.saldo))}` : "–"}</b>
             </div>
           </div>
         </div>
@@ -142,10 +142,10 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
         <div className={r.diaria}>
           <span>{equipe ? "Diária necessária da equipe" : "Diária necessária"}</span>
           <b>R$ {inteiro(t.diaria ?? 0)}/dia</b>
-          <small>{equipe ? "soma das diárias de quem ainda não bateu" : `meta diária era R$ ${inteiro(p.metaDiaria)}`}</small>
+          <small>{`saldo ÷ dias úteis que faltam (${p.diasRestantes})`}</small>
         </div>
       )}
-      {bateu && <div className={r.bateu}>Meta batida! R$ {inteiro(t.ped - t.meta)} acima.</div>}
+      {bateu && <div className={r.bateu}>Meta batida! R$ {inteiro(t.fatAberto - t.meta)} acima.</div>}
 
       <dl className={r.indicadores}>
         {indicadores.map(([nome, valor]) => (
