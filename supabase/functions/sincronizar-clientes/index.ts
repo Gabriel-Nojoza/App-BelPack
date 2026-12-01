@@ -67,7 +67,15 @@ async function dax(http, pbi, consulta) {
 // Cada Winthor tem pequenas diferenças de nome de coluna. O robô descobre sozinho:
 //   código do cliente: PCCLIENTE[CODCLI] ou PCCLIENTE[Cod.]
 //   vendedor ativo:    PCUSUARI[STATUS] = "ATIVO"  ou  sem DTTERMINO e BLOQUEIO <> "S"
+//                      ou (PCUSUARI enxuta, ex.: BelPack) fez pedido nos últimos 90 dias
+//   equipe do vendedor: PCUSUARI[CODSUPERVISOR]  ou  a equipe do pedido mais recente dele
 //   equipe ativa:      Supervisor[POSICAO] = "A"   ou  todas
+// (as fórmulas abaixo foram testadas no BELPACK_COMERCIAL em 01/12/2026: 60 ativos, todos com equipe, ~1 s)
+const DAX_ULTIMO_PEDIDO = "CALCULATE(MAX(PEDIDOS[DATA]), REMOVEFILTERS(), PEDIDOS[CODUSUR] = u)";
+export const DAX_STATUS_PELOS_PEDIDOS = `(VAR u = PCUSUARI[CODUSUR] RETURN IF(${DAX_ULTIMO_PEDIDO} >= TODAY() - 90, "ATIVO", "INATIVO"))`;
+export const DAX_EQUIPE_PELOS_PEDIDOS = `(VAR u = PCUSUARI[CODUSUR] VAR d = ${DAX_ULTIMO_PEDIDO}
+  RETURN CALCULATE(MAX(PEDIDOS[CODSUPERVISOR]), REMOVEFILTERS(), PEDIDOS[CODUSUR] = u, PEDIDOS[DATA] = d))`;
+
 export async function descobrirColunas(http, pbi) {
   const linhas = await dax(
     http,
@@ -79,7 +87,10 @@ export async function descobrirColunas(http, pbi) {
     codcli: tem("PCCLIENTE", "CODCLI") ? "PCCLIENTE[CODCLI]" : "PCCLIENTE[Cod.]",
     statusVendedor: tem("PCUSUARI", "STATUS")
       ? "PCUSUARI[STATUS]"
-      : 'IF(ISBLANK(PCUSUARI[DTTERMINO]) && PCUSUARI[BLOQUEIO] <> "S", "ATIVO", "INATIVO")',
+      : tem("PCUSUARI", "DTTERMINO") && tem("PCUSUARI", "BLOQUEIO")
+        ? 'IF(ISBLANK(PCUSUARI[DTTERMINO]) && PCUSUARI[BLOQUEIO] <> "S", "ATIVO", "INATIVO")'
+        : DAX_STATUS_PELOS_PEDIDOS,
+    equipeVendedor: tem("PCUSUARI", "CODSUPERVISOR") ? "PCUSUARI[CODSUPERVISOR]" : DAX_EQUIPE_PELOS_PEDIDOS,
     posicaoEquipe: tem("Supervisor", "POSICAO") ? "Supervisor[POSICAO]" : '"A"',
   };
 }
@@ -403,7 +414,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       http,
       pbi,
       `EVALUATE SELECTCOLUMNS(PCUSUARI, "codusur", PCUSUARI[CODUSUR], "nome", PCUSUARI[NOME],
-        "codsupervisor", PCUSUARI[CODSUPERVISOR], "status", ${col.statusVendedor})`,
+        "codsupervisor", ${col.equipeVendedor}, "status", ${col.statusVendedor})`,
     );
     const equipesPbi = await dax(
       http,

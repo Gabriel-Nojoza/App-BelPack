@@ -122,7 +122,15 @@ async function powerBi(env, http, consulta) {
 
 // Cada Winthor tem pequenas diferenças de nome de coluna. Descobre sozinho:
 //   vendedor ativo: PCUSUARI[STATUS] = "ATIVO"  ou  sem DTTERMINO e BLOQUEIO <> "S"
+//                   ou (PCUSUARI enxuta, ex.: BelPack) fez pedido nos últimos 90 dias
+//   equipe do vendedor: PCUSUARI[CODSUPERVISOR]  ou  a equipe do pedido mais recente dele
 //   equipe ativa:   Supervisor[POSICAO] = "A"   ou  todas
+// (mesmas fórmulas do robô sincronizar-clientes; testadas no BELPACK_COMERCIAL em 01/12/2026)
+const DAX_ULTIMO_PEDIDO = "CALCULATE(MAX(PEDIDOS[DATA]), REMOVEFILTERS(), PEDIDOS[CODUSUR] = u)";
+const DAX_STATUS_PELOS_PEDIDOS = `(VAR u = PCUSUARI[CODUSUR] RETURN IF(${DAX_ULTIMO_PEDIDO} >= TODAY() - 90, "ATIVO", "INATIVO"))`;
+const DAX_EQUIPE_PELOS_PEDIDOS = `(VAR u = PCUSUARI[CODUSUR] VAR d = ${DAX_ULTIMO_PEDIDO}
+  RETURN CALCULATE(MAX(PEDIDOS[CODSUPERVISOR]), REMOVEFILTERS(), PEDIDOS[CODUSUR] = u, PEDIDOS[DATA] = d))`;
+
 async function descobrirColunas(env, http) {
   const linhas = await powerBi(
     env,
@@ -133,7 +141,10 @@ async function descobrirColunas(env, http) {
   return {
     statusVendedor: tem("PCUSUARI", "STATUS")
       ? "PCUSUARI[STATUS]"
-      : 'IF(ISBLANK(PCUSUARI[DTTERMINO]) && PCUSUARI[BLOQUEIO] <> "S", "ATIVO", "INATIVO")',
+      : tem("PCUSUARI", "DTTERMINO") && tem("PCUSUARI", "BLOQUEIO")
+        ? 'IF(ISBLANK(PCUSUARI[DTTERMINO]) && PCUSUARI[BLOQUEIO] <> "S", "ATIVO", "INATIVO")'
+        : DAX_STATUS_PELOS_PEDIDOS,
+    equipeVendedor: tem("PCUSUARI", "CODSUPERVISOR") ? "PCUSUARI[CODSUPERVISOR]" : DAX_EQUIPE_PELOS_PEDIDOS,
     filtroEquipe: tem("Supervisor", "POSICAO") ? 'Supervisor[POSICAO] = "A"' : "TRUE()",
   };
 }
@@ -268,7 +279,7 @@ async function listarEquipes(env, http) {
   const vendedores = await powerBi(
     env,
     http,
-    `EVALUATE SELECTCOLUMNS(FILTER(PCUSUARI, ${col.statusVendedor} = "ATIVO"), "codusur", PCUSUARI[CODUSUR], "codsupervisor", PCUSUARI[CODSUPERVISOR])`,
+    `EVALUATE SELECTCOLUMNS(FILTER(PCUSUARI, ${col.statusVendedor} = "ATIVO"), "codusur", PCUSUARI[CODUSUR], "codsupervisor", ${col.equipeVendedor})`,
   );
   const clientes = await powerBi(env, http, `EVALUATE SUMMARIZECOLUMNS(PCCLIENTE[CODUSUR1], "n", COUNTROWS(PCCLIENTE))`);
   const clientesDoRca = new Map(clientes.map((c) => [c.CODUSUR1, c.n]));
