@@ -18,7 +18,7 @@ import { ListaClientes, ListaMeta, ListaPedidos, ListaTitulos, type FiltroMeta }
 import { AreaAzul } from "./AreaRitmo";
 import { FaixaFiltros, PainelFiltros } from "./Filtros";
 import { useRitmo } from "./useRitmo";
-import { chipsDosFiltros, type Ritmo } from "@/lib/ritmo";
+import { buscarRitmo, chipsDosFiltros, FILTROS_PADRAO, type Ritmo } from "@/lib/ritmo";
 import rt from "./ritmo.module.css";
 import {
   carregarEquipe,
@@ -203,16 +203,35 @@ export default function Supervisor({ aba, toques, nome, onAba }: Props) {
 
 // ---------------------------------------------------------------- Capa
 function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba: AbaSupervisor, filtro?: FiltroMeta) => void }) {
+  // Meta da equipe pelas regras da página Ritmo do BI (faturado + aberto ÷ meta, "hoje" do BI).
+  // undefined = carregando; null = o BI falhou (aí usa o resumo do banco, pelos pedidos enviados)
+  const [bi, setBi] = useState<Ritmo | null | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    buscarRitmo(FILTROS_PADRAO)
+      .then((r) => vivo && setBi(r))
+      .catch(() => vivo && setBi(null));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const tb = bi?.total;
+  const ritmoEq = bi ? bi.periodo.ritmo : e.ritmo;
   const rank = ranking(e);
-  const batendo = rank.filter((x) => x.pct >= 100).length;
-  const abaixo = rank.filter((x) => x.pct < e.ritmo * 100).length;
+  const comMetaBI = bi ? bi.vendedores.filter((x) => x.meta > 0 && x.pct !== null) : null;
+  const nRank = comMetaBI ? comMetaBI.length : rank.length;
+  const batendo = comMetaBI ? comMetaBI.filter((x) => (x.pct ?? 0) >= 100).length : rank.filter((x) => x.pct >= 100).length;
+  const abaixo = comMetaBI ? comMetaBI.filter((x) => (x.pct ?? 0) < ritmoEq * 100).length : rank.filter((x) => x.pct < e.ritmo * 100).length;
   const parados30 = e.vendedores.reduce((n, x) => n + parados(x.carteira, 30, e.hoje).length, 0);
   const abertos = e.vendedores.reduce((n, x) => n + x.abertos.length, 0);
   const bloqueados = e.vendedores.reduce((n, x) => n + x.bloqueados.length, 0);
   const vencido = e.vendedores.reduce((n, x) => n + x.vencidos.reduce((t, y) => t + y.valor, 0), 0);
-  const pctEquipe = e.meta > 0 ? (e.realizado / e.meta) * 100 : 0;
+  const metaEq = tb ? tb.meta : e.meta;
+  const realizadoEq = tb ? tb.fatAberto : e.realizado;
+  const pctEquipe = metaEq > 0 ? (realizadoEq / metaEq) * 100 : 0;
+  const pctTend = metaEq > 0 ? (tb ? (tb.tendencia / metaEq) * 100 : e.diasPassados > 0 ? (e.projecao / e.meta) * 100 : null) : null;
   const quando = e.atualizado ? quandoAtualizou(e.atualizado) : null;
-  const mes = new Date().toLocaleDateString("pt-BR", { month: "long" });
+  const mes = (bi ? new Date(`${bi.periodo.mesIni}T12:00:00`) : new Date()).toLocaleDateString("pt-BR", { month: "long" });
   const hora = new Date().getHours();
   const ola = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
 
@@ -225,7 +244,7 @@ function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba
   const cartoes: { titulo: string; texto: string; fundo: string; cor: string; icone: React.ReactNode; ir: () => void }[] = [
     {
       titulo: "Meta por vendedor",
-      texto: rank.length ? `${batendo} de ${rank.length} batendo` : "sem meta no mês",
+      texto: nRank ? `${batendo} de ${nRank} batendo` : "sem meta no mês",
       fundo: "var(--verde-claro)",
       cor: "var(--verde)",
       icone: <BarChart3 size={20} />,
@@ -293,18 +312,20 @@ function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba
 
       <button type="button" className={s.hero} onClick={() => onIr("equipe")}>
         <span className={s.heroTopo}>
-          <span>Meta da equipe · {mes}</span>
-          <strong>{e.meta > 0 ? pct(pctEquipe) : "–"}</strong>
+          <span>
+            Meta da equipe · {mes} · {tb ? "faturado + aberto" : "pedidos enviados"}
+          </span>
+          <strong>{metaEq > 0 ? pct(pctEquipe) : "–"}</strong>
         </span>
         <span className={s.heroTrilho} aria-hidden="true">
-          <i style={{ width: `${Math.min(100, pctEquipe)}%`, background: pctEquipe >= e.ritmo * 100 ? "#5bd69a" : "#f5b84a" }} />
-          {e.ritmo > 0 && e.ritmo < 1 && <b style={{ left: `${e.ritmo * 100}%` }} />}
+          <i style={{ width: `${Math.min(100, pctEquipe)}%`, background: pctEquipe >= ritmoEq * 100 ? "#5bd69a" : "#f5b84a" }} />
+          {ritmoEq > 0 && ritmoEq < 1 && <b style={{ left: `${ritmoEq * 100}%` }} />}
         </span>
         <span className={s.heroLinha}>
-          <span>{e.meta > 0 ? `${reais(e.realizado)} de ${reais(e.meta)}` : `Sem meta cadastrada · vendido ${reais(e.realizado)}`}</span>
-          {e.meta > 0 && e.diasPassados > 0 && (
+          <span>{metaEq > 0 ? `${reais(realizadoEq)} de ${reais(metaEq)}` : `Sem meta cadastrada · ${tb ? "faturado + aberto" : "vendido"} ${reais(realizadoEq)}`}</span>
+          {pctTend !== null && (
             <span>
-              Tendência <b>{pct((e.projecao / e.meta) * 100)}</b>
+              Tendência <b>{pct(pctTend)}</b>
             </span>
           )}
         </span>
@@ -356,6 +377,7 @@ function RaioX({ e, vend, onVoltar, onVerTelas }: { e: Equipe; vend: Vendedor; o
   const r = vend.resumo;
   // Área azul: o robô ritmo-bi com os números só deste vendedor, usando os filtros da tela Equipe
   const ritmo = useRitmo("equipe", vend.codusur);
+  const tr = ritmo.dados?.total; // números da Ritmo do BI (quando já carregou)
 
   // Positivação, ticket e pedidos do mês
   const valorMes = vend.pedidosMes.reduce((t, p) => t + p.valor, 0);
@@ -380,7 +402,13 @@ function RaioX({ e, vend, onVoltar, onVerTelas }: { e: Equipe; vend: Vendedor; o
 
   const textoWhats =
     `Oi ${primeiroNome(vend.nome)}, tudo bem? Vamos ver a carteira:\n` +
-    (vend.temMeta ? `• Meta: ${pct(vend.pct)} (${reais(vend.realizado)} de ${reais(vend.meta)})${falta > 0 ? `, falta ${reais(falta)}` : ""}\n` : "") +
+    (tr
+      ? tr.meta > 0
+        ? `• Meta: ${pct((tr.fatAberto / tr.meta) * 100)} (${reais(tr.fatAberto)} de ${reais(tr.meta)}, faturado + aberto)${tr.saldo > 0 ? `, falta ${reais(tr.saldo)}` : ""}\n`
+        : ""
+      : vend.temMeta
+        ? `• Meta: ${pct(vend.pct)} (${reais(vend.realizado)} de ${reais(vend.meta)})${falta > 0 ? `, falta ${reais(falta)}` : ""}\n`
+        : "") +
     (semCompra.length ? `• ${plural(semCompra.length, "cliente sem compra", "clientes sem compra")} há +30 dias\n` : "") +
     (venc.valor > 0 ? `• ${reais(venc.valor)} vencido em ${plural(venc.clientes, "cliente", "clientes")}\n` : "") +
     (vend.bloqueados.length ? `• ${plural(vend.bloqueados.length, "pedido bloqueado", "pedidos bloqueados")}\n` : "");

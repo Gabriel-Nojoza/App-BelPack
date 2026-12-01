@@ -25,7 +25,7 @@
 
 const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 const CACHE_MINUTOS = 10;
-const VERSAO = 3; // muda quando a conta muda (invalida o cache antigo). 3 = regras da página Ritmo do BI
+const VERSAO = 4; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -1167,6 +1167,25 @@ async function gravarCache(env, http, chave, resposta, agora) {
 }
 
 // ---------------------------------------------------------------- o robô
+// "Hoje" do Power BI. A página Ritmo calcula "Mês atual até ontem" (Calendario[Periodo Foto]) na hora em que o
+// modelo é atualizado: se o modelo não foi atualizado hoje, o BI continua no dia da última atualização.
+// hoje do BI = dia seguinte ao fim desse período (ou o dia da atualização, se o período estiver vazio); nunca depois de hoje.
+async function hojeDoBi(env, http, hojeReal, agora) {
+  const chave = await chaveDoCache({ v: VERSAO, acao: "hojeDoBi", hojeReal });
+  const guardado = await lerCache(env, http, chave, agora);
+  if (guardado?.hoje) return guardado.hoje;
+  const [l] = await powerBi(
+    env,
+    http,
+    `EVALUATE ROW("ate", CALCULATE(MAX(Calendario[Date]), Calendario[Periodo Foto] = "Mês atual até ontem"), "atualizado", MAX(Atualizacao[Data e Hora Certa]))`,
+  );
+  const ate = soDia(l?.ate);
+  const doBi = ate && ISO.test(ate) ? somaDias(ate, 1) : soDia(l?.atualizado);
+  const hoje = doBi && ISO.test(doBi) && doBi <= hojeReal ? doBi : hojeReal;
+  await gravarCache(env, http, chave, { hoje }, agora);
+  return hoje;
+}
+
 export async function responder(envOriginal, http, { authorization, corpo, agora = new Date() }) {
   const env = prepararEnv(envOriginal);
   try {
@@ -1191,7 +1210,9 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     }
     if (rcas && !rcas.length) throw new ErroDoUsuario("Nenhum vendedor ativo na sua equipe.");
     const margem = quem.margem === true; // lucro e margem: só a diretoria recebe
-    const hoje = hojeFortaleza(agora);
+    const hojeReal = hojeFortaleza(agora);
+    // Telas de período usam o "hoje" do Power BI (o mesmo da página Ritmo); títulos, clientes e opções, o dia de verdade
+    const hoje = ["opcoes", "clientes", "titulos"].includes(acao) ? hojeReal : await hojeDoBi(env, http, hojeReal, agora);
 
     if (acao === "opcoes") {
       const chave = await chaveDoCache({ v: VERSAO, acao, rcas, hoje });

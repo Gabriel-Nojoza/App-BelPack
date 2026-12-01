@@ -126,7 +126,8 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
   }, [papel]);
 
   const primeiroNome = nome.split(/\s+/)[0];
-  const mes = new Date().toLocaleDateString("pt-BR", { month: "long" });
+  // Mês do período do BI (o BI pode estar parado no mês anterior, se o modelo não foi atualizado)
+  const mes = (bi ? new Date(`${bi.periodo.mesIni}T12:00:00`) : new Date()).toLocaleDateString("pt-BR", { month: "long" });
 
   if (linhas === null || bi === undefined) {
     return (
