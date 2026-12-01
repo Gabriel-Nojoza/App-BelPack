@@ -1,3 +1,4 @@
+// @ts-nocheck -- código para o Deno do Supabase (sem tipos); o app só o importa para rodar no computador
 // =====================================================================
 // BelPack (BIGO): robô "sincronizar-clientes" (Edge Function do Supabase)
 //
