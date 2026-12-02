@@ -65,7 +65,33 @@ npm run build
 pm2 restart belpack
 ```
 
-## Quando tiver domínio
-Criar o subdomínio (ex.: belpack.bigo.com.br) apontando para o IP, um bloco do nginx levando para a porta 3030
-e o certbot para o cadeado (ver `estudos\bigo-um-dominio-varios-clientes.md`). Aí pode fechar a porta 3030 no firewall.
-Sem https, o celular não deixa "instalar" o app na tela inicial; com o domínio isso resolve.
+## Domínio: belpackbigo.com.br (com https)
+Domínio exclusivo da BelPack, comprado na Hostinger em 01/12/2026 (renova a R$ 64,99/ano em 01/12/2027).
+
+### 1. Apontar o domínio para a VPS (painel da Hostinger)
+Domínios > belpackbigo.com.br > **DNS / Zona DNS**:
+- registro **A**, nome **@**, aponta para **72.60.12.165** (apagar outros registros A do @, se houver)
+- registro **CNAME**, nome **www**, aponta para **belpackbigo.com.br**
+Leva de alguns minutos a algumas horas. Para conferir (no PC ou na VPS): `nslookup belpackbigo.com.br` deve mostrar 72.60.12.165.
+
+### 2. nginx (na VPS)
+```bash
+cd /root/belpack && git pull
+cp deploy/nginx-belpackbigo.conf /etc/nginx/sites-available/belpackbigo
+ln -s /etc/nginx/sites-available/belpackbigo /etc/nginx/sites-enabled/belpackbigo
+nginx -t && systemctl reload nginx
+```
+`nginx -t` tem que dizer "syntax is ok" e "test is successful".
+
+### 3. Cadeado (https) com o certbot
+Só depois que o nslookup já mostrar 72.60.12.165:
+```bash
+certbot --nginx -d belpackbigo.com.br -d www.belpackbigo.com.br
+```
+Quando perguntar, escolher **redirecionar** o http para o https. O certificado renova sozinho.
+
+### 4. Testar e fechar a porta 3030
+Abrir **https://belpackbigo.com.br** (cadeado no navegador). Funcionando, a porta 3030 não precisa mais ficar aberta:
+```bash
+ufw delete allow 3030/tcp
+```
