@@ -26,7 +26,7 @@
 
 const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
 const CACHE_MINUTOS = 10;
-const VERSAO = 4; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI
+const VERSAO = 5; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI; 5 = cadastros e "faltam" do BI
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -178,20 +178,23 @@ export function limparFiltros(bruto) {
 // Datas do período escolhido.
 //   ini..fim   = o que conta como "realizado"
 //   mesIni..mesFim = de onde vem a meta e os dias úteis (o mês inteiro, ou o intervalo personalizado)
+//   dadosAte = como o "Dados até" da página Ritmo: os dias úteis que FALTAM contam a partir dele (inclusive)
+//              até o fim do mês. Mês fechado: o BI ainda conta o último dia ("Faltam 1 dias").
 export function montarPeriodo(f, hoje) {
   if (f.periodo === "anterior") {
     const ini = inicioMes(hoje, 1);
     const fim = somaDias(inicioMes(hoje), -1);
-    return { ini, fim, mesIni: ini, mesFim: fim };
+    return { ini, fim, mesIni: ini, mesFim: fim, dadosAte: fim };
   }
   if (f.periodo === "personalizado") {
     if (!f.de || !f.ate || f.de > f.ate) throw new ErroDoUsuario("Escolha a data de início e de fim do período.");
     if (somaDias(f.de, 370) < f.ate) throw new ErroDoUsuario("O período personalizado pode ter até 1 ano.");
-    return { ini: f.de, fim: f.ate, mesIni: f.de, mesFim: f.ate };
+    return { ini: f.de, fim: f.ate, mesIni: f.de, mesFim: f.ate, dadosAte: somaDias(f.ate, 1) };
   }
   const mesIni = inicioMes(hoje);
   const fim = f.periodo === "hoje" ? hoje : somaDias(hoje, -1);
-  return { ini: mesIni, fim, mesIni, mesFim: fimMes(hoje) };
+  const mesFim = fimMes(hoje);
+  return { ini: mesIni, fim, mesIni, mesFim, dadosAte: hoje < mesFim ? hoje : mesFim };
 }
 
 // ---------------------------------------------------------------- consultas DAX
@@ -205,6 +208,8 @@ const T = "'1219_contas_areceber'";
 // As regras foram conferidas, coluna por coluna, com a página Ritmo do BELPACK_COMERCIAL:
 //   Faturado = medida [Vl Faturados _HTML] (venda faturada − devoluções − devoluções avulsas)
 //   PMR      = medida [Prazo Medio Receb. _HTML BELPACK]
+//   Cadast   = medida [Clientes Cadastro _HTML BELPACK] (o BI conta até o último dia às 00:00: quem foi
+//              cadastrado durante o último dia do período fica de fora — igual ao BI de propósito)
 //   Desc     = (valor do pedido ÷ valor de tabela − 1); PTABELA do pedido já é o valor de tabela da linha
 //              inteira (não multiplicar pela quantidade)
 export function consultaVendedores(rcas, f, p, detalhe = !rcas) {
@@ -252,7 +257,7 @@ ADDCOLUMNS(
   ${col("mix", `CALCULATE(DISTINCTCOUNT(${P}[CODPROD]), ${ped()})`)},
   ${col("fat", `CALCULATE([Vl Faturados _HTML], ${dims})`)},
   ${col("pmr", `CALCULATE([Prazo Medio Receb. _HTML BELPACK], ${dims})`)},
-  ${col("cadastros", `CALCULATE(COUNTROWS(PCCLIENTE), ${quem("PCCLIENTE[CODUSUR1]")}, PCCLIENTE[DTCADASTRO] >= _ini && PCCLIENTE[DTCADASTRO] < _fim + 1)`)},${
+  ${col("cadastros", `CALCULATE([Clientes Cadastro _HTML BELPACK], ${dims})`)},${
     !detalhe
       ? ""
       : `
@@ -711,7 +716,10 @@ export function calendarioRitmo(linhasD, p) {
     .sort((a, b) => (a.data < b.data ? -1 : 1));
   const uteis = dias.filter((d) => d.util);
   const passados = uteis.filter((d) => d.data <= p.fim);
-  return { dias, uteis: uteis.length, passados: passados.length, restantes: uteis.length - passados.length, ultimo: passados.at(-1) ?? null };
+  // Faltam = dias úteis do "Dados até" (inclusive) ao fim do mês, como no cabeçalho da página Ritmo
+  const desde = p.dadosAte ?? somaDias(p.fim, 1);
+  const restantes = uteis.filter((d) => d.data >= desde).length;
+  return { dias, uteis: uteis.length, passados: passados.length, restantes, ultimo: passados.at(-1) ?? null };
 }
 
 // A base do % é Faturado + Em aberto (não o pedido enviado); o saldo pode ficar negativo (passou da meta)
