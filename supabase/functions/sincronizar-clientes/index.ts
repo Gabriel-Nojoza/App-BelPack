@@ -28,7 +28,7 @@
 // Chamar à mão (força a cópia mesmo sem mudança): POST .../sincronizar-clientes?forcar=1
 // =====================================================================
 
-const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
+const DATASET = "8774272d-f46d-470a-abee-995ea65c8c30"; // modelo BELPACK_COMERCIAL (recriado em 01/12/2026 21:47; antes 72c9f3df). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
 const HORAS_ALERTA = 6; // Power BI parado há mais que isso (das 8h às 19h) -> alerta
 const LOTE = 1000; // linhas gravadas por vez
 const AO_MESMO_TEMPO = 4; // lotes enviados ao banco em paralelo (copiar tudo cabe no tempo do Supabase)
@@ -49,14 +49,40 @@ async function tokenPowerBi(env, http) {
   return json.access_token;
 }
 
+// O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
+// Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
+const WORKSPACE = "9be2e484-5b9b-4230-803b-4af37d70db9d"; // BOT BELPACK MODELO (segredo PBI_WORKSPACE_ID tem prioridade)
+const NOME_MODELO = "BELPACK_COMERCIAL"; // segredo PBI_DATASET_NOME tem prioridade
+let modeloPeloNome = null;
+async function consultarModelo(env, http, token, consulta) {
+  const pedir = (id) =>
+    http(`https://api.powerbi.com/v1.0/myorg/datasets/${id}/executeQueries`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
+    });
+  const atual = modeloPeloNome ?? (env.PBI_DATASET_ID || DATASET);
+  let r = await pedir(atual);
+  if (r.status === 404) {
+    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${env.PBI_WORKSPACE_ID || WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
+    if (l.ok) {
+      const nome = env.PBI_DATASET_NOME || NOME_MODELO;
+      const [achado] = ((await l.json()).value ?? [])
+        .filter((d) => d.name === nome)
+        .sort((a, b) => String(b.createdDate ?? "").localeCompare(String(a.createdDate ?? "")));
+      if (achado && achado.id !== atual) {
+        modeloPeloNome = achado.id;
+        r = await pedir(achado.id);
+      }
+    }
+  }
+  return r;
+}
+
 // Roda uma consulta DAX e devolve as linhas com nomes limpos ("[codcli]" -> "codcli").
-// "pbi" = { token, dataset }: a chave do Power BI e qual modelo consultar.
+// "pbi" = { token, env }: a chave do Power BI e os segredos (qual modelo consultar).
 async function dax(http, pbi, consulta) {
-  const r = await http(`https://api.powerbi.com/v1.0/myorg/datasets/${pbi.dataset}/executeQueries`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${pbi.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
-  });
+  const r = await consultarModelo(pbi.env, http, pbi.token, consulta);
   const texto = await r.text();
   if (!r.ok) throw new Error(`Power BI respondeu ${r.status}: ${texto.slice(0, 300)}`);
   const linhas = JSON.parse(texto).results[0].tables[0].rows ?? [];
@@ -407,7 +433,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     const equipesComSupervisor = new Set(perfis.filter((p) => p.papel === "supervisor").map((p) => p.codsupervisor));
 
     // 2) Hora da última atualização do Power BI (e desde quando ele guarda vendas)
-    const pbi = { token: await tokenPowerBi(env, http), dataset: env.PBI_DATASET_ID || DATASET };
+    const pbi = { token: await tokenPowerBi(env, http), env };
     const col = await descobrirColunas(http, pbi);
 
     // Vendedores e equipes do Winthor (são poucos: umas 800 linhas)

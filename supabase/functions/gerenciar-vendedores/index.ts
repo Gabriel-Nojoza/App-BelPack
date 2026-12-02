@@ -22,7 +22,7 @@
 // Usa os mesmos segredos do robô sincronizar-clientes (PBI_*).
 // =====================================================================
 
-const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
+const DATASET = "8774272d-f46d-470a-abee-995ea65c8c30"; // modelo BELPACK_COMERCIAL (recriado em 01/12/2026 21:47; antes 72c9f3df). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -99,6 +99,36 @@ async function quemChamou(env, http, authorization) {
 }
 
 // ---------------------------------------------------------------- Power BI
+// O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
+// Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
+const WORKSPACE = "9be2e484-5b9b-4230-803b-4af37d70db9d"; // BOT BELPACK MODELO (segredo PBI_WORKSPACE_ID tem prioridade)
+const NOME_MODELO = "BELPACK_COMERCIAL"; // segredo PBI_DATASET_NOME tem prioridade
+let modeloPeloNome = null;
+async function consultarModelo(env, http, token, consulta) {
+  const pedir = (id) =>
+    http(`https://api.powerbi.com/v1.0/myorg/datasets/${id}/executeQueries`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
+    });
+  const atual = modeloPeloNome ?? (env.PBI_DATASET_ID || DATASET);
+  let r = await pedir(atual);
+  if (r.status === 404) {
+    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${env.PBI_WORKSPACE_ID || WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
+    if (l.ok) {
+      const nome = env.PBI_DATASET_NOME || NOME_MODELO;
+      const [achado] = ((await l.json()).value ?? [])
+        .filter((d) => d.name === nome)
+        .sort((a, b) => String(b.createdDate ?? "").localeCompare(String(a.createdDate ?? "")));
+      if (achado && achado.id !== atual) {
+        modeloPeloNome = achado.id;
+        r = await pedir(achado.id);
+      }
+    }
+  }
+  return r;
+}
+
 async function powerBi(env, http, consulta) {
   const t = await http(`https://login.microsoftonline.com/${env.PBI_TENANT_ID}/oauth2/v2.0/token`, {
     method: "POST",
@@ -111,11 +141,7 @@ async function powerBi(env, http, consulta) {
   });
   const tj = await t.json();
   if (!t.ok) throw new Error(`Microsoft recusou a chave do Power BI: ${tj.error_description ?? tj.error}`);
-  const r = await http(`https://api.powerbi.com/v1.0/myorg/datasets/${env.PBI_DATASET_ID || DATASET}/executeQueries`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${tj.access_token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
-  });
+  const r = await consultarModelo(env, http, tj.access_token, consulta);
   const texto = await r.text();
   if (!r.ok) throw new Error(`Power BI respondeu ${r.status}: ${texto.slice(0, 200)}`);
   const linhas = JSON.parse(texto).results[0].tables[0].rows ?? [];

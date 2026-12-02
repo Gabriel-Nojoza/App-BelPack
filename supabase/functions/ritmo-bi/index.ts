@@ -24,7 +24,7 @@
 // Sem bibliotecas (só fetch), para colar no editor do Supabase.
 // =====================================================================
 
-const DATASET = "72c9f3df-aae9-4773-a715-a021b0a2ab5f"; // modelo BELPACK_COMERCIAL (workspace BOT BELPACK MODELO, id 9be2e484-5b9b-4230-803b-4af37d70db9d); o segredo PBI_DATASET_ID tem prioridade
+const DATASET = "8774272d-f46d-470a-abee-995ea65c8c30"; // modelo BELPACK_COMERCIAL (recriado em 01/12/2026 21:47; antes 72c9f3df). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
 const CACHE_MINUTOS = 10;
 const VERSAO = 5; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI; 5 = cadastros e "faltam" do BI
 
@@ -131,13 +131,39 @@ async function tokenPowerBi(env, http) {
   return tokenGuardado.valor;
 }
 
+// O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
+// Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
+const WORKSPACE = "9be2e484-5b9b-4230-803b-4af37d70db9d"; // BOT BELPACK MODELO (segredo PBI_WORKSPACE_ID tem prioridade)
+const NOME_MODELO = "BELPACK_COMERCIAL"; // segredo PBI_DATASET_NOME tem prioridade
+let modeloPeloNome = null; // id achado pelo nome (vale enquanto o robô estiver aceso)
+async function consultarModelo(env, http, token, consulta) {
+  const pedir = (id) =>
+    http(`https://api.powerbi.com/v1.0/myorg/datasets/${id}/executeQueries`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
+    });
+  const atual = modeloPeloNome ?? (env.PBI_DATASET_ID || DATASET);
+  let r = await pedir(atual);
+  if (r.status === 404) {
+    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${env.PBI_WORKSPACE_ID || WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
+    if (l.ok) {
+      const nome = env.PBI_DATASET_NOME || NOME_MODELO;
+      const [achado] = ((await l.json()).value ?? [])
+        .filter((d) => d.name === nome)
+        .sort((a, b) => String(b.createdDate ?? "").localeCompare(String(a.createdDate ?? "")));
+      if (achado && achado.id !== atual) {
+        modeloPeloNome = achado.id;
+        r = await pedir(achado.id);
+      }
+    }
+  }
+  return r;
+}
+
 async function powerBi(env, http, consulta) {
   const token = await tokenPowerBi(env, http);
-  const r = await http(`https://api.powerbi.com/v1.0/myorg/datasets/${env.PBI_DATASET_ID || DATASET}/executeQueries`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
-  });
+  const r = await consultarModelo(env, http, token, consulta);
   const texto = await r.text();
   if (!r.ok) throw new Error(`Power BI respondeu ${r.status}: ${texto.slice(0, 300)}`);
   const linhas = JSON.parse(texto).results[0].tables[0].rows ?? [];
