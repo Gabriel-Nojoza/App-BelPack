@@ -12,7 +12,9 @@
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
-  padding: 0 16px calc(96px + env(safe-area-inset-bottom));
+  /* O menu inferior é fixo. A folga extra mantém o último card inteiro
+     acima dele, inclusive no Safari do iPhone (que tem área segura própria). */
+  padding: 0 16px calc(128px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 900px) {
