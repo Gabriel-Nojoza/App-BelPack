@@ -17,6 +17,18 @@
   padding: 0 16px calc(128px + env(safe-area-inset-bottom));
 }
 
+/* No celular, a lista rola numa área que termina antes do menu fixo. Assim os
+   pedidos nunca ficam encobertos pelas abas de Início, Meta, Clientes etc. */
+@media (max-width: 899px) {
+  .conteudo {
+    height: calc(100dvh - 63px - 72px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-bottom: 20px;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 @media (min-width: 900px) {
   .conteudo {
     padding: 0 28px 48px;
