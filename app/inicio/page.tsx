@@ -108,7 +108,7 @@ export default function Inicio() {
   async function sair() {
     esquecerFiltros(); // quem entrar depois começa sem filtro
     await supabase.auth.signOut();
-    router.replace("/login");
+    window.location.replace("/login");
   }
 
   if (!perfil) {

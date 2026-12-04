@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { MARCA } from "@/lib/marca";
@@ -13,6 +13,19 @@ export default function Login() {
   const [verSenha, setVerSenha] = useState(false);
   const [erro, setErro] = useState("");
   const [entrando, setEntrando] = useState(false);
+
+  // Libera o formulÃ¡rio ao voltar de outro acesso, mesmo se a rota vier do cache.
+  useEffect(() => {
+    setEntrando(false);
+    const { data: inscricao } = supabase.auth.onAuthStateChange((evento) => {
+      if (evento === "SIGNED_OUT") {
+        setEntrando(false);
+        setSenha("");
+        setErro("");
+      }
+    });
+    return () => inscricao.subscription.unsubscribe();
+  }, []);
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
