@@ -134,6 +134,58 @@
   cursor: pointer;
 }
 
+/* Mais pedidos visíveis na tela do celular, sem remover nenhuma informação. */
+@media (max-width: 899px) {
+  .lista {
+    gap: 7px;
+  }
+
+  .cartao,
+  .cartaoBloqueado,
+  .cartaoFechado {
+    padding: 8px;
+    border-left-width: 3px;
+    border-radius: 11px;
+  }
+
+  .cabeca {
+    gap: 6px;
+  }
+
+  .nomes strong {
+    font-size: 0.78rem;
+  }
+
+  .nomes small {
+    font-size: 0.65rem;
+  }
+
+  .valor {
+    font-size: 0.78rem;
+  }
+
+  .etapas {
+    gap: 3px;
+    margin-top: 6px;
+  }
+
+  .etapas li {
+    gap: 2px;
+    font-size: 0.59rem;
+  }
+
+  .etapas i {
+    height: 4px;
+  }
+
+  .rodape {
+    gap: 5px;
+    margin-top: 5px;
+    font-size: 0.67rem;
+    line-height: 1.25;
+  }
+}
+
 @media (min-width: 900px) {
   .lista {
     grid-template-columns: repeat(2, 1fr);
