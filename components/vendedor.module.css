@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  width: 100%;
   padding-top: 18px;
 }
 
@@ -35,6 +37,8 @@
 /* Botões de escolha: Mês/Semana/Dia, 20/30/60/90 dias, Vencidos/A vencer/Todos */
 .chips {
   display: grid;
+  min-width: 0;
+  width: 100%;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
   gap: 6px;
@@ -67,7 +71,7 @@
 /* Grade de 2 cartões de número */
 .grade2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
