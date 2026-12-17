@@ -1,5 +1,6 @@
 // Indicadores da tela de Ritmo do BI (Meta do vendedor e Meta por vendedor do supervisor), com os
 // filtros do logo. Quem calcula é o robô "ritmo-bi", que pergunta ao Power BI na hora.
+import { nomeDaEmpresa, type CodEmpresa, type EmpresaDoApp } from "./empresa";
 import { supabase } from "./supabase";
 
 export type Periodo = "ontem" | "hoje" | "anterior" | "personalizado";
@@ -12,6 +13,7 @@ export type FiltrosRitmo = {
   periodo: Periodo;
   de: string | null; // período personalizado (AAAA-MM-DD)
   ate: string | null;
+  empresa: CodEmpresa | null; // diretoria e gerente: null = BelPack + Nortão
   filial: string | null; // null = todas
   fornecedor: Escolha | null;
   vendedor: Escolha | null; // supervisor: um vendedor só
@@ -24,6 +26,7 @@ export const FILTROS_PADRAO: FiltrosRitmo = {
   periodo: "ontem",
   de: null,
   ate: null,
+  empresa: null,
   filial: null,
   fornecedor: null,
   vendedor: null,
@@ -53,7 +56,7 @@ export type LinhaRitmo = {
   tendencia: number;
 };
 
-export type Ritmo = {
+export type Ritmo = ComEmpresas & {
   filtros: unknown;
   periodo: {
     ini: string;
@@ -73,6 +76,10 @@ export type Ritmo = {
   dias: { data: string; meta: number; realizado: number }[];
   ultimoDia: { data: string; meta: number; realizado: number } | null;
 };
+
+// O que o robô manda junto em toda resposta: as empresas que a pessoa pode ver e a próxima atualização
+// agendada do Power BI (hora de Fortaleza, "2026-12-17T14:00:00"; null = não deu para saber)
+export type ComEmpresas = { empresas?: EmpresaDoApp[]; proxima?: string | null };
 
 export type Opcoes = { filiais: string[]; tipos: number[]; fornecedores: Escolha[] };
 
@@ -127,7 +134,7 @@ export type LinhaFornecedor = {
   produtos: number;
   margem: number | null; // % (só a diretoria recebe)
 };
-export type Fornecedores = {
+export type Fornecedores = ComEmpresas & {
   hoje: string;
   desde: string | null; // desde quando o Power BI guarda pedidos
   periodo: PeriodoForn;
@@ -136,7 +143,7 @@ export type Fornecedores = {
   total: TotalForn & { fornecedores: number };
   fornecedores: LinhaFornecedor[];
 };
-export type RaioXFornecedor = {
+export type RaioXFornecedor = ComEmpresas & {
   hoje: string;
   desde: string | null;
   periodo: PeriodoForn;
@@ -150,14 +157,14 @@ export type RaioXFornecedor = {
 };
 
 // ---- Diretoria (a empresa toda, com lucro e margem)
-export type Empresa = {
+export type Empresa = ComEmpresas & {
   hoje: string;
   desde: string | null;
   periodo: PeriodoForn;
   comparar: Comparar & { mesAnterior: boolean };
   atualizado: string | null;
   total: {
-    valor: number; // pedidos enviados (base do crescimento, do lucro e da margem)
+    valor: number; // pedidos enviados (base do crescimento; lucro e margem são as medidas oficiais do BI)
     realizado: number; // faturado + em aberto: base do % da meta, como na página Ritmo do BI
     ped: number;
     meta: number;
@@ -197,7 +204,7 @@ export type Empresa = {
     paradosMes: number; // quanto eles compravam por mês
   };
 };
-export type AnoDiretoria = {
+export type AnoDiretoria = ComEmpresas & {
   hoje: string;
   desde: string | null;
   ano: number;
@@ -210,7 +217,8 @@ export type AnoDiretoria = {
 export type LinhaRanking = {
   cod: string;
   nome: string;
-  valor: number; // pedidos enviados (base do crescimento, do lucro e da margem)
+  empresa?: string | null; // "BelPack" / "Nortão": só quando a tela mostra as duas
+  valor: number; // pedidos enviados (base do crescimento; lucro e margem são as medidas oficiais do BI)
   realizado: number; // faturado + em aberto: base do % da meta (página Ritmo do BI)
   fat?: number;
   aberto?: number;
@@ -230,7 +238,7 @@ export type LinhaRanking = {
   ano: number; // acumulado do ano
   ano1: number | null; // acumulado do ano anterior (null = o Power BI não guarda)
 };
-export type Ranking = {
+export type Ranking = ComEmpresas & {
   hoje: string;
   desde: string | null;
   dim: "gerentes" | "filiais" | "supervisores" | "vendedores";
@@ -281,6 +289,7 @@ export function buscarBI<T>(acao: Acao, f: FiltrosRitmo, codusur?: number): Prom
       periodo: f.periodo,
       de: f.de,
       ate: f.ate,
+      empresa: f.empresa,
       filial: f.filial,
       fornecedor: f.fornecedor?.cod ?? null,
       vendedores: f.vendedor ? [f.vendedor.cod] : [],
@@ -347,10 +356,11 @@ export const GRUPOS_TELA: Record<"meta" | "equipe" | "clientes" | "pedidos" | "t
 export function chipsDosFiltros(f: FiltrosRitmo, { supervisor = false, base = true, grupos }: { supervisor?: boolean; base?: boolean; grupos?: Grupos } = {}): string[] {
   const g: Grupos = grupos ?? { ...GRUPOS_TELA.equipe, situacao: supervisor, vendedor: supervisor, base };
   return [
+    nomeDaEmpresa(f.empresa),
     g.tipo ? `Tipo de venda: ${f.tipos.join(", ") || "nenhum"}` : null,
     g.periodo ? nomePeriodo(f) : null,
     g.vencimento ? NOME_VENCIMENTO[f.vencimento] : null,
-    g.filial ? (f.filial ? `Filial ${f.filial.padStart(2, "0")}` : "Todas") : null,
+    g.filial ? (f.filial ? `Filial ${f.filial.padStart(2, "0")}` : "Todas as filiais") : null,
     g.situacao && f.situacao === "abaixo" ? "Abaixo do ritmo" : null,
     g.situacao && f.situacao === "batendo" ? "Batendo" : null,
     g.vendedor && f.vendedor ? `Vendedor: ${f.vendedor.nome}` : null,

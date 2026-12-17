@@ -15,6 +15,7 @@ type Vendedor = {
   id: string;
   nome: string;
   codusur: number;
+  empresa?: string; // "BelPack" / "Nortão"
   ativo: boolean;
   email: string | null;
   ultimo_acesso: string | null;
@@ -26,6 +27,7 @@ type Supervisor = {
   nome: string;
   codsupervisor: number;
   equipe: string;
+  empresa?: string;
   ativo: boolean;
   email: string | null;
   ultimo_acesso: string | null;
@@ -36,6 +38,7 @@ type Supervisor = {
 type OpcaoEquipe = {
   codsupervisor: number;
   nome: string;
+  empresa?: string;
   vendedores: number;
   clientes: number;
   ja_tem_acesso: { nome: string; ativo: boolean } | null;
@@ -77,6 +80,7 @@ type DadosRca = {
   status: string;
   clientes: number;
   ativos: number;
+  empresa?: string;
   ja_tem_acesso: { nome: string; ativo: boolean } | null;
 };
 
@@ -290,7 +294,7 @@ function NovoVendedor({ onFechar, onCriado }: { onFechar: () => void; onCriado: 
               <div className={dados.ja_tem_acesso ? styles.achadoAviso : styles.achado}>
                 <strong>{dados.nome}</strong>
                 <span>
-                  RCA {dados.codusur} · {dados.clientes} clientes ({dados.ativos} compraram nos últimos 90 dias)
+                  {dados.empresa ? `${dados.empresa} · ` : ""}RCA {dados.codusur} · {dados.clientes} clientes ({dados.ativos} compraram nos últimos 90 dias)
                   {dados.status && dados.status !== "ATIVO" ? ` · ${dados.status.toLowerCase()} no Winthor` : ""}
                 </span>
                 {dados.ja_tem_acesso && (
@@ -443,6 +447,7 @@ function NovoSupervisor({ onFechar, onCriado }: { onFechar: () => void; onCriado
               <option value="">{equipes === null ? "Carregando as equipes..." : "Escolha a equipe"}</option>
               {(equipes ?? []).map((e) => (
                 <option key={e.codsupervisor} value={e.codsupervisor} disabled={!!e.ja_tem_acesso}>
+                  {e.empresa ? `${e.empresa} · ` : ""}
                   {e.nome} · {e.vendedores} {e.vendedores === 1 ? "vendedor" : "vendedores"}
                   {e.ja_tem_acesso ? ` (já tem: ${e.ja_tem_acesso.nome})` : ""}
                 </option>
@@ -1021,7 +1026,7 @@ export default function Vendedores() {
                 <LinhaAcesso
                   key={s.id}
                   acesso={{ ...s, papel: "supervisor" }}
-                  detalhe={`${s.equipe} · ${s.vendedores} ${s.vendedores === 1 ? "vendedor" : "vendedores"}`}
+                  detalhe={`${s.empresa ? `${s.empresa} · ` : ""}${s.equipe} · ${s.vendedores} ${s.vendedores === 1 ? "vendedor" : "vendedores"}`}
                   mudando={mudando === s.id}
                   onNovaSenha={() => setTrocandoSenha({ ...s, papel: "supervisor" })}
                   onAlternar={() => alternarAtivo({ ...s, papel: "supervisor" })}
@@ -1046,7 +1051,7 @@ export default function Vendedores() {
                 <LinhaAcesso
                   key={v.id}
                   acesso={{ ...v, papel: "vendedor" }}
-                  detalhe={`RCA ${v.codusur} · ${v.clientes} clientes`}
+                  detalhe={`${v.empresa ? `${v.empresa} · ` : ""}RCA ${v.codusur} · ${v.clientes} clientes`}
                   mudando={mudando === v.id}
                   onNovaSenha={() => setTrocandoSenha({ ...v, papel: "vendedor" })}
                   onAlternar={() => alternarAtivo({ ...v, papel: "vendedor" })}

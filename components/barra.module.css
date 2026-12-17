@@ -38,6 +38,13 @@
   width: auto;
 }
 
+.nomeEmpresa {
+  color: var(--azul);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
 .produto {
   padding-left: 10px;
   border-left: 1px solid var(--borda-forte);

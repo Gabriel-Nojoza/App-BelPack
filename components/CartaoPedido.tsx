@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Clock, FileCheck2, Pencil, Receipt, TrendingUp, X } from "lucide-react";
+import { nomeDaEmpresa } from "@/lib/empresa";
 import { supabase } from "@/lib/supabase";
 import { moeda, tempoRelativo, dataHora } from "@/lib/formato";
 import { useAviso } from "./Avisos";
@@ -22,6 +23,7 @@ export type Solicitacao = {
   criado_em: string;
   decidido_em: string | null;
   lancado_em: string | null;
+  empresa?: string; // "belpack" | "nortao"
   cliente: {
     codcli: number;
     nome: string;
@@ -108,7 +110,9 @@ export default function CartaoPedido({ pedido, onMudou }: Props) {
       </div>
 
       <h3 className={styles.clienteNome}>{nomeCliente}</h3>
-      <p className={styles.codigo}>Cód. {cliente?.codcli}</p>
+      <p className={styles.codigo}>Cód. {cliente?.codcli}
+        {nomeDaEmpresa(pedido.empresa) && ` · ${nomeDaEmpresa(pedido.empresa)}`}
+      </p>
 
       <div className={styles.linhaValor}>
         <p className={styles.valorPedido}>{moeda(pedido.valor)}</p>

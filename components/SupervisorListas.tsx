@@ -4,7 +4,7 @@
 // Tocar no vendedor abre o raio-x dele.
 import { useState } from "react";
 import { Check, FileText, MessageCircle, Phone } from "lucide-react";
-import { MARCA } from "@/lib/marca";
+import { quemFala } from "@/lib/empresa";
 import { AreaAzul, CabecalhoRitmo, FaixaPeriodo } from "./AreaRitmo";
 import { bate, CampoBusca } from "./CampoBusca";
 import Esqueleto from "./Esqueleto";
@@ -106,7 +106,7 @@ export function ListaMeta({
 
   return (
     <section className={v.tela}>
-      <CabecalhoRitmo titulo="Meta por vendedor" quem={quem} atualizado={dados.atualizado} onFiltros={abrir} />
+      <CabecalhoRitmo titulo="Meta por vendedor" quem={quem} atualizado={dados.atualizado} proxima={dados.proxima} onFiltros={abrir} />
       <FaixaFiltros chips={chips} onClick={abrir} />
       {erro && (
         <div className={r.erro}>
@@ -432,7 +432,7 @@ export function ListaClientes({ e, nome, onFicha }: ComFiltros) {
               <ul className={cl.lista}>
                 {ordenados.slice(0, mostrar).map((l) => {
                   const nm = nomeCliente(l.c);
-                  const whats = linkWhatsApp(l.c.telefone, `Olá! Aqui é da ${MARCA.empresa}.`);
+                  const whats = linkWhatsApp(l.c.telefone, `Olá! Aqui é da ${quemFala()}.`);
                   const ligar = linkLigar(l.c.telefone);
                   return (
                     <li key={`${l.vend.codusur}-${l.c.codcli}`} className={cl.cartao}>
@@ -686,7 +686,7 @@ export function ListaTitulos({ e, nome, onFicha }: ComFiltros) {
 
         function cobranca(c: (typeof clientes)[number]): string {
           const linhas = c.ts.map((t) => `• NF ${t.numnota ?? t.duplicata ?? "-"}: ${reaisCent(t.valor)}, venceu em ${dataCurta(t.vencimento)}`);
-          return [`Olá, ${c.nome}! Aqui é da ${MARCA.empresa}.`, "Consta em aberto:", ...linhas, "Pode verificar o pagamento? Obrigado!"].join("\n");
+          return [`Olá, ${c.nome}! Aqui é da ${quemFala()}.`, "Consta em aberto:", ...linhas, "Pode verificar o pagamento? Obrigado!"].join("\n");
         }
 
         return (

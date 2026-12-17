@@ -75,7 +75,7 @@ export default function TelaMeta({ codusur }: { codusur?: number } = {}) {
 
   return (
     <section className={v.tela}>
-      <CabecalhoRitmo titulo="Acompanhamento de meta" quem={quem} atualizado={dados.atualizado} onFiltros={abrir} />
+      <CabecalhoRitmo titulo="Acompanhamento de meta" quem={quem} atualizado={dados.atualizado} proxima={dados.proxima} onFiltros={abrir} />
       <FaixaFiltros chips={chipsDosFiltros(filtros)} onClick={abrir} />
       {erro && (
         <div className={r.erro}>

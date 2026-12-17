@@ -2,14 +2,15 @@
 
 // Telas da DIRETORIA (desenho "BI GO · Telas da diretoria"): a empresa toda, com lucro e margem.
 // GERENTE (desenho "BI GO · Telas do gerente"): as mesmas telas, só da gerência dele e sem lucro e margem
-// (o robô já manda só os vendedores da gerência e não manda o custo).
+// (o robô já manda só os vendedores da gerência e não manda o lucro).
+// BelPack e Nortão: o botão Todas / BelPack / Nortão vale em todas as telas da diretoria e do gerente.
 // Início · Ano (curva do ano) · Gerentes · Filiais · Supervisores · Vendedores · Fornecedores.
 // Tudo vem do Power BI na hora (robô ritmo-bi) e os filtros do logo (tipo de venda, período,
 // filial) valem em todas as telas da diretoria.
 import { useState, type ReactNode } from "react";
 import { BarChart3, Building2, Layers, Package, User, Users } from "lucide-react";
 import { Anel, CabecalhoRitmo, FaixaPeriodo } from "./AreaRitmo";
-import { FaixaFiltros, PainelFiltros } from "./Filtros";
+import { FaixaFiltros, PainelFiltros, SeletorEmpresa } from "./Filtros";
 import Esqueleto from "./Esqueleto";
 import TelaFornecedores from "./TelaFornecedores";
 import { useRitmo } from "./useRitmo";
@@ -21,6 +22,7 @@ import {
   inteiro,
   porcento,
   type AnoDiretoria,
+  type ComEmpresas,
   type Empresa,
   type LinhaRanking,
   type PeriodoForn,
@@ -66,7 +68,7 @@ export default function Diretoria({ aba, toques, nome, onAba, gerente = false }:
 }
 
 // ---------------------------------------------------------------- moldura comum (cabeçalho, filtros, erro, carregando)
-type ComPeriodo = { atualizado: string | null; periodo: PeriodoForn };
+type ComPeriodo = ComEmpresas & { atualizado: string | null; periodo: PeriodoForn };
 type Uso<T> = ReturnType<typeof useRitmo<T>>;
 
 function Moldura<T extends ComPeriodo>({
@@ -87,7 +89,8 @@ function Moldura<T extends ComPeriodo>({
   const chips = chipsDosFiltros(u.filtros, { grupos: GRUPOS_TELA.diretoria });
   return (
     <section className={v.tela}>
-      <CabecalhoRitmo titulo={titulo} quem={quem} atualizado={u.dados?.atualizado ?? null} onFiltros={u.abrir} />
+      <CabecalhoRitmo titulo={titulo} quem={quem} atualizado={u.dados?.atualizado ?? null} proxima={u.dados?.proxima} onFiltros={u.abrir} />
+      <SeletorEmpresa empresas={u.dados?.empresas} valor={u.filtros.empresa} onMudar={(empresa) => u.aplicar({ ...u.filtros, empresa, filial: null })} />
       <FaixaFiltros chips={chips} onClick={u.abrir} />
       {u.erro && (
         <div className={r.erro}>
@@ -433,7 +436,7 @@ function TelaAno({ quem }: { quem: string }) {
               <div className={v.cartao}>
                 <div className={v.cartaoTopo}>
                   <h2>Margem mês a mês</h2>
-                  {margemCaiu ? <span className={fo.pVermelho}>{MESES[(ultMargem?.mes ?? 1) - 1]} caiu</span> : <span className={v.dica}>(venda − custo) ÷ venda</span>}
+                  {margemCaiu ? <span className={fo.pVermelho}>{MESES[(ultMargem?.mes ?? 1) - 1]} caiu</span> : <span className={v.dica}>lucro ÷ venda bruta</span>}
                 </div>
                 <LinhaMargem meses={a.meses} />
               </div>
@@ -721,6 +724,7 @@ function ConteudoRanking({ rk, dim }: { rk: Ranking; dim: Dim }) {
                 </span>
               </div>
               <div className={fo.chips}>
+                {x.empresa && <span className={fo.pNeutro}>{x.empresa}</span>}
                 <span className={pilula}>{parcial ? "meta parcial" : x.pct === null ? "sem meta" : `M ${porcento(x.pct, 0)} · T ${porcento(x.pctTendencia ?? 0, 0)}`}</span>
                 {c === null ? <span className={fo.pNeutro}>sem base {ant}</span> : <span className={c >= 0 ? fo.pVerde : fo.pVermelho}>{`${seta(c)} vs ${ant}`}</span>}
                 {x.margem !== null && <span className={fo.pNeutro}>margem {porcento(x.margem)}</span>}
@@ -736,7 +740,7 @@ function ConteudoRanking({ rk, dim }: { rk: Ranking; dim: Dim }) {
         </button>
       )}
       <p className={v.dica}>
-        Valor = faturado + em aberto. M = % da meta (faturado + aberto ÷ meta, como na página Ritmo do BI). T = tendência no ritmo atual. Barra = % da meta; ┃ = ritmo de hoje. Crescimento e margem: pedidos enviados.
+        Valor = faturado + em aberto. M = % da meta (faturado + aberto ÷ meta, como na página Ritmo do BI). T = tendência no ritmo atual. Barra = % da meta; ┃ = ritmo de hoje. Crescimento: pedidos enviados. Margem: lucro ÷ venda bruta, como no BI.
         {dim === "gerentes" ? " A meta do gerente é a soma da meta dos vendedores que venderam por ele no período." : ""}
       </p>
     </>

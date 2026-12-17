@@ -3,6 +3,9 @@
 // BelPack (BIGO): robô "sincronizar-clientes" (Edge Function do Supabase)
 //
 // O agendador do Supabase chama este robô a cada 15 minutos. Ele:
+//   0. são DUAS EMPRESAS (BelPack e Nortão), cada uma com o seu modelo no Power BI: cada equipe é de uma
+//      empresa (bigo_equipes.empresa, supabase/17-nortao.sql) e o vendedor é da empresa da equipe dele;
+//      o robô faz uma passada por empresa, só com os vendedores dela;
 //   1. pergunta ao Power BI a hora da última atualização (tabela Atualizacao);
 //   2. se a hora mudou (ou entrou vendedor/supervisor novo no app), copia a
 //      carteira de TODOS os vendedores que têm login e de todos os vendedores
@@ -18,8 +21,6 @@
 // Segredos (Supabase > Edge Functions > Secrets):
 //   PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET   (obrigatórios)
 //   N8N_WEBHOOK_URL                                   (opcional: avisos no Telegram)
-//   PBI_DATASET_ID                                    (opcional: outro modelo do Power BI;
-//                                                      sem ele, usa o BELPACK_COMERCIAL_ROBO)
 //   PBI_COPIAR                                        (opcional: "acessos" = só quem tem login e
 //                                                      as equipes com supervisor, o padrão aqui
 //                                                      para copiar só o necessário; "todos")
@@ -28,7 +29,14 @@
 // Chamar à mão (força a cópia mesmo sem mudança): POST .../sincronizar-clientes?forcar=1
 // =====================================================================
 
-const DATASET = "c015756e-5b30-47fc-bf23-17f68a139d19"; // modelo BELPACK_COMERCIAL_ROBO (desde 17/12/2026; antes BELPACK_COMERCIAL 8774272d). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
+// As duas empresas. Se o código do modelo sumir (publicar de novo pode criar outro), o robô acha pelo nome.
+// ATENÇÃO: até 04/12/2026 os dois modelos têm os MESMOS pedidos (a Nortão nasceu de uma cópia da BelPack):
+// de cada modelo, copiar só os vendedores daquela empresa.
+const EMPRESAS = {
+  belpack: { nome: "BelPack", dataset: "c015756e-5b30-47fc-bf23-17f68a139d19", modelo: "BELPACK_COMERCIAL_ROBO" },
+  nortao: { nome: "Nortão", dataset: "09be64bd-f14b-4f9a-b1e4-aeb7d4a331f6", modelo: "NORTAO_NORTEPACK_ROBO" },
+};
+const empresaOk = (e) => (Object.hasOwn(EMPRESAS, e ?? "") ? e : "belpack");
 const HORAS_ALERTA = 6; // Power BI parado há mais que isso (das 8h às 19h) -> alerta
 const LOTE = 1000; // linhas gravadas por vez
 const AO_MESMO_TEMPO = 4; // lotes enviados ao banco em paralelo (copiar tudo cabe no tempo do Supabase)
@@ -50,28 +58,27 @@ async function tokenPowerBi(env, http) {
 }
 
 // O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
-// Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
-const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK (segredo PBI_WORKSPACE_ID tem prioridade)
-const NOME_MODELO = "BELPACK_COMERCIAL_ROBO"; // segredo PBI_DATASET_NOME tem prioridade
-let modeloPeloNome = null;
-async function consultarModelo(env, http, token, consulta) {
+// Se o código da constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
+const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK
+const modeloPeloNome = {}; // empresa -> id achado pelo nome
+async function consultarModelo(http, { token, empresa }, consulta) {
   const pedir = (id) =>
     http(`https://api.powerbi.com/v1.0/myorg/datasets/${id}/executeQueries`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
     });
-  const atual = modeloPeloNome ?? (env.PBI_DATASET_ID || DATASET);
+  const atual = modeloPeloNome[empresa] ?? EMPRESAS[empresa].dataset;
   let r = await pedir(atual);
   if (r.status === 404) {
-    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${env.PBI_WORKSPACE_ID || WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
+    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
     if (l.ok) {
-      const nome = env.PBI_DATASET_NOME || NOME_MODELO;
+      const nome = EMPRESAS[empresa].modelo;
       const [achado] = ((await l.json()).value ?? [])
         .filter((d) => d.name === nome)
         .sort((a, b) => String(b.createdDate ?? "").localeCompare(String(a.createdDate ?? "")));
       if (achado && achado.id !== atual) {
-        modeloPeloNome = achado.id;
+        modeloPeloNome[empresa] = achado.id;
         r = await pedir(achado.id);
       }
     }
@@ -80,9 +87,9 @@ async function consultarModelo(env, http, token, consulta) {
 }
 
 // Roda uma consulta DAX e devolve as linhas com nomes limpos ("[codcli]" -> "codcli").
-// "pbi" = { token, env }: a chave do Power BI e os segredos (qual modelo consultar).
+// "pbi" = { token, empresa }: a chave do Power BI e de qual empresa é o modelo.
 async function dax(http, pbi, consulta) {
-  const r = await consultarModelo(pbi.env, http, pbi.token, consulta);
+  const r = await consultarModelo(http, pbi, consulta);
   const texto = await r.text();
   if (!r.ok) throw new Error(`Power BI respondeu ${r.status}: ${texto.slice(0, 300)}`);
   const linhas = JSON.parse(texto).results[0].tables[0].rows ?? [];
@@ -136,6 +143,16 @@ async function banco(env, http, caminho, opcoes = {}) {
   const texto = await r.text();
   if (!r.ok) throw new Error(`Banco respondeu ${r.status} em ${caminho.split("?")[0]}: ${texto.slice(0, 300)}`);
   return texto ? JSON.parse(texto) : null;
+}
+
+// Lê a tabela inteira (o Supabase devolve no máximo 1.000 linhas por vez). "ordem" = coluna sem repetição.
+async function lerTudo(env, http, caminho, ordem) {
+  const linhas = [];
+  for (;;) {
+    const parte = await banco(env, http, `${caminho}&order=${ordem}&limit=1000&offset=${linhas.length}`);
+    linhas.push(...parte);
+    if (parte.length < 1000) return linhas;
+  }
 }
 
 function registrar(env, http, linha) {
@@ -202,15 +219,12 @@ async function gravarEmLotes(env, http, tabela, linhas, conflito = "") {
   }
 }
 
-// Filtros "destes vendedores": no modo "todos" não filtra (e não manda uma lista gigante).
-// filtro.dax("PEDIDOS[CODUSUR]") -> "PEDIDOS[CODUSUR] IN {345, 815}" ou, no modo "todos",
-//   "NOT ISBLANK(PEDIDOS[CODUSUR])" (há clientes sem vendedor no Winthor: ficam de fora)
-// filtro.rest -> "codusur=in.(345,815)" ou "codusur=not.is.null" (o Supabase exige filtro no DELETE)
-function montarFiltro(todos, lista) {
-  return {
-    dax: (coluna) => (todos ? `NOT ISBLANK(${coluna})` : `${coluna} IN {${lista}}`),
-    rest: todos ? "codusur=not.is.null" : `codusur=in.(${lista.replace(/\s/g, "")})`,
-  };
+// Filtros "destes vendedores" (lista = "345, 815"). Sempre com a lista: os dois modelos têm pedidos repetidos e
+// "todos" aqui traria vendedores da outra empresa.
+// filtro.dax("PEDIDOS[CODUSUR]") -> "PEDIDOS[CODUSUR] IN {345, 815}"
+// filtro.rest -> "codusur=in.(345,815)"
+function montarFiltro(lista) {
+  return { dax: (coluna) => `${coluna} IN {${lista}}`, rest: `codusur=in.(${lista.replace(/\s/g, "")})` };
 }
 
 // "2026-11-28" -> primeiro dia do mês "n" meses antes: ("2026-11-28", 5) -> "2026-06-01"
@@ -226,7 +240,7 @@ const dataDax = (iso) => `DATE(${Number(iso.slice(0, 4))}, ${Number(iso.slice(5,
 const GRAVIDADE = { B: 5, P: 4, L: 3, M: 2, F: 1 };
 
 // Um registro por pedido (o PEDIDOS do Power BI tem uma linha por produto)
-export async function buscarPedidos(http, pbi, { lista, hoje, filtro = montarFiltro(false, lista) }) {
+export async function buscarPedidos(http, pbi, { lista, hoje, filtro = montarFiltro(lista) }) {
   const linhas = await dax(
     http,
     pbi,
@@ -283,7 +297,7 @@ export function mediaMensal(pedidos, { hoje, inicioPedidos }) {
   return new Map([...soma].map(([codcli, v]) => [codcli, Number((v / divisor).toFixed(2))]));
 }
 
-export async function copiarCapa(env, http, pbi, { lista, pbiIso, agora, pedidos = [], donoDoCliente = new Map(), filtro = montarFiltro(false, lista) }) {
+export async function copiarCapa(env, http, pbi, { lista, pbiIso, agora, pedidos = [], donoDoCliente = new Map(), filtro = montarFiltro(lista) }) {
   // Mês de hoje em Fortaleza
   const hoje = agora.toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" }); // "2026-11-28"
   const [ano, mes] = hoje.split("-").map(Number);
@@ -353,6 +367,7 @@ export async function copiarCapa(env, http, pbi, { lista, pbiIso, agora, pedidos
       continue;
     }
     lista5.push({
+      empresa: pbi.empresa,
       codcli: p.CODCLI,
       codusur: donoDoCliente.get(p.CODCLI),
       codprod: p.CODPROD,
@@ -420,122 +435,216 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       // formato inesperado: cai no erro "Falta o segredo" logo abaixo
     }
   }
-  let pbiIso = null;
-  let rcas = [];
-
   try {
     for (const nome of ["PBI_TENANT_ID", "PBI_CLIENT_ID", "PBI_CLIENT_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]) {
       if (!env[nome]) throw new Error(`Falta o segredo ${nome}.`);
     }
 
-    // 1) Quem tem login no app: vendedores (pelo RCA) e supervisores (pela equipe)
-    const perfis = await banco(env, http, "bigo_perfis?select=papel,codusur,codsupervisor&ativo=eq.true&papel=in.(vendedor,supervisor)");
-    const equipesComSupervisor = new Set(perfis.filter((p) => p.papel === "supervisor").map((p) => p.codsupervisor));
-
-    // 2) Hora da última atualização do Power BI (e desde quando ele guarda vendas)
-    const pbi = { token: await tokenPowerBi(env, http), env };
-    const col = await descobrirColunas(http, pbi);
-
-    // Vendedores e equipes do Winthor (são poucos: umas 800 linhas)
-    const vendedoresPbi = await dax(
-      http,
-      pbi,
-      `EVALUATE SELECTCOLUMNS(PCUSUARI, "codusur", PCUSUARI[CODUSUR], "nome", PCUSUARI[NOME],
-        "codsupervisor", ${col.equipeVendedor}, "status", ${col.statusVendedor})`,
-    );
-    const equipesPbi = await dax(
-      http,
-      pbi,
-      `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] <> 9999),
-        "codsupervisor", Supervisor[CODSUPERVISOR], "nome", Supervisor[NOME], "posicao", ${col.posicaoEquipe})`,
-    );
-    const vendedorAtivo = (v) => String(v.status ?? "").toUpperCase() === "ATIVO";
-
-    // Carteiras a copiar. Modo "todos" (padrão): todos os vendedores do Winthor.
-    // Modo "acessos": a de cada vendedor com login + as dos vendedores ativos
-    // das equipes que têm supervisor com login.
+    // 1) Quem tem login no app (vendedores pelo RCA, supervisores pela equipe) e a empresa de cada equipe
+    const [perfis, equipesBanco, rcasBanco] = await Promise.all([
+      banco(env, http, "bigo_perfis?select=papel,codusur,codsupervisor&ativo=eq.true&papel=in.(vendedor,supervisor)"),
+      banco(env, http, "bigo_equipes?select=codsupervisor,empresa"),
+      banco(env, http, "bigo_rcas?select=codusur,codsupervisor,ativo,empresa"),
+    ]);
     const todos = (env.PBI_COPIAR ?? "acessos").trim().toLowerCase() === "todos";
-    rcas = todos ? [...new Set(vendedoresPbi.map((v) => v.codusur))].filter((n) => Number.isInteger(n)).sort((a, b) => a - b) : [
-      ...new Set([
-        ...perfis.filter((p) => p.papel === "vendedor").map((p) => p.codusur),
-        ...vendedoresPbi.filter((v) => vendedorAtivo(v) && equipesComSupervisor.has(v.codsupervisor)).map((v) => v.codusur),
-      ]),
-    ]
-      .filter((n) => Number.isInteger(n))
-      .sort((a, b) => a - b);
-    const [info] = await dax(
-      http,
-      pbi,
-      `EVALUATE ROW("atualizado", MAX(Atualizacao[Data e Hora Certa]), "inicio", MIN(VENDAS_RESUMO_FATURAMENTO[DTSAIDA]),
-        "inicioPedidos", MIN(PEDIDOS[DATA]))`,
+
+    // 2) De cada empresa: a hora da última atualização do Power BI e a última cópia que fizemos
+    const token = await tokenPowerBi(env, http);
+    const empresas = await Promise.all(
+      Object.keys(EMPRESAS).map(async (empresa) => {
+        const pbi = { token, empresa };
+        const x = { empresa, nome: EMPRESAS[empresa].nome, pbi, pbiIso: null, info: null, ultima: null, erro: null };
+        try {
+          const [linhas, [ultima]] = await Promise.all([
+            dax(
+              http,
+              pbi,
+              `EVALUATE ROW("atualizado", MAX(Atualizacao[Data e Hora Certa]), "inicio", MIN(VENDAS_RESUMO_FATURAMENTO[DTSAIDA]),
+                "inicioPedidos", MIN(PEDIDOS[DATA]))`,
+            ),
+            banco(env, http, `bigo_sincronizacoes?select=pbi_atualizado_em,rcas&status=eq.ok&empresa=eq.${empresa}&order=iniciado_em.desc&limit=1`),
+          ]);
+          if (!linhas[0]?.atualizado) throw new Error("O Power BI não informou a hora da atualização (tabela Atualizacao).");
+          x.info = linhas[0];
+          x.pbiIso = `${linhas[0].atualizado.slice(0, 19)}-03:00`; // a hora do Power BI é a de Fortaleza
+          x.ultima = ultima ?? null;
+        } catch (erro) {
+          x.erro = erro; // o problema de uma empresa não para a outra
+        }
+        return x;
+      }),
     );
-    if (!info?.atualizado) throw new Error("O Power BI não informou a hora da atualização (tabela Atualizacao).");
-    pbiIso = `${info.atualizado.slice(0, 19)}-03:00`; // a hora do Power BI é a de Fortaleza
+    const jaCopiado = (x, rcas) => !!x.ultima && new Date(x.ultima.pbi_atualizado_em).getTime() === new Date(x.pbiIso).getTime() && mesmaLista(x.ultima.rcas, rcas);
+
+    // 3) Nada mudou? (mesma atualização e mesmos vendedores): termina com poucas consultas ao Power BI
+    let rcasDe = separarVendedores(rcasBanco, perfis, todos);
+    const resultados = [];
+    if (forcar || empresas.some((x) => !x.erro && !jaCopiado(x, rcasDe[x.empresa]))) {
+      // Equipes e vendedores mudam pouco, mas vêm dos dois modelos: confere antes de copiar
+      const vendedores = await copiarEquipesEVendedores(env, http, empresas.filter((x) => !x.erro), equipesBanco, rcasBanco);
+      rcasDe = separarVendedores(vendedores, perfis, todos);
+    }
+
+    // 4) Uma empresa de cada vez
+    for (const x of empresas) {
+      const rcas = rcasDe[x.empresa];
+      const comeco = Date.now();
+      try {
+        if (x.erro) throw x.erro;
+        resultados.push(
+          jaCopiado(x, rcas) && !forcar
+            ? await conferirParado(env, http, x, rcas, agora)
+            : await copiarEmpresa(env, http, x, rcas, agora, comeco),
+        );
+      } catch (erro) {
+        const texto = `❌ ${x.nome} (BIGO): a cópia do Power BI falhou. ${erro instanceof Error ? erro.message : String(erro)}`;
+        await registrar(env, http, { empresa: x.empresa, iniciado_em: agora.toISOString(), status: "erro", pbi_atualizado_em: x.pbiIso, rcas, duracao_ms: Date.now() - comeco, mensagem: texto }).catch(() => null);
+        await avisar(env, http, { evento: "erro", empresa: x.empresa, texto });
+        resultados.push({ empresa: x.empresa, status: "erro", texto });
+      }
+    }
+
+    // Um resumo só (a tela de Acessos usa "status" e "clientes")
+    const tem = (status) => resultados.some((r) => r.status === status);
+    return {
+      status: tem("erro") ? "erro" : tem("ok") ? "ok" : tem("alerta") ? "alerta" : "sem_mudanca",
+      clientes: resultados.reduce((n, r) => n + (r.clientes ?? 0), 0),
+      vendedores: resultados.reduce((n, r) => n + (r.vendedores ?? 0), 0),
+      duracao_ms: Date.now() - inicio,
+      texto: resultados.map((r) => r.texto).filter(Boolean).join(" ") || null,
+      empresas: resultados,
+    };
+  } catch (erro) {
+    const texto = `❌ BelPack (BIGO): a cópia do Power BI falhou. ${erro instanceof Error ? erro.message : String(erro)}`;
+    try {
+      await registrar(env, http, { iniciado_em: agora.toISOString(), status: "erro", duracao_ms: Date.now() - inicio, mensagem: texto });
+    } catch {
+      // se nem o banco responde, o aviso abaixo ainda tenta chegar
+    }
+    await avisar(env, http, { evento: "erro", texto });
+    return { status: "erro", texto };
+  }
+}
+
+// Carteiras a copiar de cada empresa: { belpack: [1, 3], nortao: [13] }
+// Modo "acessos" (padrão): a de cada vendedor com login + as dos vendedores ativos das equipes que têm supervisor
+// com login. Modo "todos": todos os vendedores.
+function separarVendedores(vendedores, perfis, todos) {
+  const comLogin = new Set(perfis.filter((p) => p.papel === "vendedor").map((p) => p.codusur));
+  const comSupervisor = new Set(perfis.filter((p) => p.papel === "supervisor").map((p) => p.codsupervisor));
+  const de = Object.fromEntries(Object.keys(EMPRESAS).map((e) => [e, []]));
+  const vistos = new Set();
+  for (const v of vendedores) {
+    if (!Number.isInteger(v.codusur)) continue;
+    vistos.add(v.codusur);
+    if (todos || comLogin.has(v.codusur) || (v.ativo && comSupervisor.has(v.codsupervisor))) de[empresaOk(v.empresa)].push(v.codusur);
+  }
+  // Login de um código que o Power BI ainda não tem
+  for (const c of comLogin) if (Number.isInteger(c) && !vistos.has(c)) de.belpack.push(c);
+  for (const lista of Object.values(de)) lista.sort((a, b) => a - b);
+  return de;
+}
+
+// Copia as equipes e os vendedores dos dois modelos, com a empresa de cada um. Devolve os vendedores.
+//   equipe: a empresa é a do banco (bigo_equipes.empresa); equipe nova = a empresa onde ela mais vendeu há pouco
+//   vendedor: a equipe do pedido mais recente dele (nos dois modelos); a empresa é a dessa equipe
+async function copiarEquipesEVendedores(env, http, empresas, equipesBanco, rcasBanco) {
+  const lidas = await Promise.all(
+    empresas.map(async (x) => {
+      x.col = await descobrirColunas(http, x.pbi);
+      const [vendedores, equipes] = await Promise.all([
+        dax(
+          http,
+          x.pbi,
+          `EVALUATE SELECTCOLUMNS(PCUSUARI, "codusur", PCUSUARI[CODUSUR], "nome", PCUSUARI[NOME],
+            "codsupervisor", ${x.col.equipeVendedor}, "status", ${x.col.statusVendedor},
+            "ultimo", (VAR u = PCUSUARI[CODUSUR] RETURN ${DAX_ULTIMO_PEDIDO}))`,
+        ),
+        dax(
+          http,
+          x.pbi,
+          `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] <> 9999),
+            "codsupervisor", Supervisor[CODSUPERVISOR], "nome", Supervisor[NOME], "posicao", ${x.col.posicaoEquipe})`,
+        ),
+      ]);
+      return { x, vendedores: vendedores.filter((v) => Number.isInteger(v.codusur)), equipes };
+    }),
+  );
+
+  // Se um dos modelos não respondeu, fica com o que o banco já tem (senão uma equipe trocaria de empresa por engano)
+  if (lidas.length < Object.keys(EMPRESAS).length) return rcasBanco;
+
+  const empresaDaEquipe = new Map(equipesBanco.map((e) => [e.codsupervisor, empresaOk(e.empresa)]));
+  const codigos = [...new Set(lidas.flatMap((l) => l.equipes.map((e) => e.codsupervisor)))];
+  const novas = codigos.filter((c) => !empresaDaEquipe.has(c));
+  if (novas.length) {
+    const vendas = await Promise.all(
+      lidas.map(({ x }) =>
+        dax(http, x.pbi, `EVALUATE SUMMARIZECOLUMNS(PEDIDOS[CODSUPERVISOR], FILTER(PEDIDOS, PEDIDOS[CODSUPERVISOR] IN {${novas.join(", ")}} && PEDIDOS[DATA] >= TODAY() - 15), "valor", SUMX(PEDIDOS, PEDIDOS[QT] * PEDIDOS[PRUNIT]))`),
+      ),
+    );
+    for (const c of novas) {
+      const valores = vendas.map((l) => Number(l.find((v) => v.CODSUPERVISOR === c)?.valor ?? 0));
+      empresaDaEquipe.set(c, lidas[valores.indexOf(Math.max(...valores))].x.empresa);
+    }
+  }
+
+  const atualizadoEm = (empresa) => lidas.find((l) => l.x.empresa === empresa).x.pbiIso;
+  const daEmpresa = (campo, empresa) => [lidas.find((l) => l.x.empresa === empresa), ...lidas].map((l) => l[campo]);
+  await gravarEmLotes(
+    env,
+    http,
+    "bigo_equipes",
+    codigos.map((c) => {
+      const empresa = empresaDaEquipe.get(c);
+      const e = daEmpresa("equipes", empresa).flat().find((q) => q.codsupervisor === c);
+      return { codsupervisor: c, empresa, nome: nomeBonito(e.nome) || `Equipe ${c}`, ativa: String(e.posicao ?? "").toUpperCase() === "A", atualizado_em: atualizadoEm(empresa) };
+    }),
+    "codsupervisor",
+  );
+
+  const vendedores = [...new Set(lidas.flatMap((l) => l.vendedores.map((v) => v.codusur)))].map((codusur) => {
+    const nos = lidas.flatMap((l) => l.vendedores.filter((v) => v.codusur === codusur));
+    const recente = nos.reduce((a, b) => (String(b.ultimo ?? "") > String(a.ultimo ?? "") ? b : a));
+    const codsupervisor = recente.codsupervisor ?? null;
+    const empresa = empresaDaEquipe.get(codsupervisor) ?? "belpack";
+    const v = daEmpresa("vendedores", empresa).flat().find((q) => q.codusur === codusur);
+    return { codusur, empresa, nome: nomeBonito(v.nome) || `RCA ${codusur}`, codsupervisor, ativo: String(v.status ?? "").toUpperCase() === "ATIVO", atualizado_em: atualizadoEm(empresa) };
+  });
+  await gravarEmLotes(env, http, "bigo_rcas", vendedores, "codusur");
+  return vendedores;
+}
+
+// Nada novo nesta empresa. Só confere se o Power BI está parado há tempo demais.
+async function conferirParado(env, http, { empresa, nome, pbiIso }, rcas, agora) {
+  const horasParado = (agora.getTime() - new Date(pbiIso).getTime()) / 3_600_000;
+  const horaLocal = Number(agora.toLocaleString("en-US", { timeZone: "America/Fortaleza", hour: "numeric", hourCycle: "h23" }));
+  if (horasParado > HORAS_ALERTA && horaLocal >= 8 && horaLocal < 19) {
+    const desde = new Date(agora.getTime() - HORAS_ALERTA * 3_600_000).toISOString();
+    const recentes = await banco(env, http, `bigo_sincronizacoes?select=id&status=eq.alerta&empresa=eq.${empresa}&iniciado_em=gte.${desde}&limit=1`);
+    if (recentes.length === 0) {
+      const texto = `⚠️ ${nome} (BIGO): o Power BI não atualiza desde ${hora(pbiIso)} (${Math.floor(horasParado)} h). Os vendedores estão vendo saldos dessa hora.`;
+      await registrar(env, http, { empresa, iniciado_em: agora.toISOString(), status: "alerta", pbi_atualizado_em: pbiIso, rcas, mensagem: texto });
+      await avisar(env, http, { evento: "power_bi_parado", empresa, texto, pbi_atualizado_em: pbiIso });
+      return { empresa, status: "alerta", pbi_atualizado_em: pbiIso, texto };
+    }
+  }
+  return { empresa, status: "sem_mudanca", pbi_atualizado_em: pbiIso, vendedores: rcas.length };
+}
+
+// A cópia de uma empresa: carteiras, pedidos, títulos e metas dos vendedores dela
+async function copiarEmpresa(env, http, { empresa, nome, pbi, pbiIso, info, col }, rcas, agora, inicio) {
+  let linhas = [];
+  let transferidos = 0;
+  let capa = null;
+  if (rcas.length > 0) {
+    col ??= await descobrirColunas(http, pbi);
     const inicioVendas = info.inicio.slice(0, 10);
 
-    // 3) Já copiamos esta atualização para estes mesmos vendedores?
-    const [ultima] = await banco(
-      env,
-      http,
-      "bigo_sincronizacoes?select=pbi_atualizado_em,rcas&status=eq.ok&order=iniciado_em.desc&limit=1",
-    );
-    const jaCopiado =
-      ultima && new Date(ultima.pbi_atualizado_em).getTime() === new Date(pbiIso).getTime() && mesmaLista(ultima.rcas, rcas);
-
-    if (jaCopiado && !forcar) {
-      // Nada novo. Só confere se o Power BI está parado há tempo demais.
-      const horasParado = (agora.getTime() - new Date(pbiIso).getTime()) / 3_600_000;
-      const horaLocal = Number(agora.toLocaleString("en-US", { timeZone: "America/Fortaleza", hour: "numeric", hourCycle: "h23" }));
-      if (horasParado > HORAS_ALERTA && horaLocal >= 8 && horaLocal < 19) {
-        const desde = new Date(agora.getTime() - HORAS_ALERTA * 3_600_000).toISOString();
-        const recentes = await banco(env, http, `bigo_sincronizacoes?select=id&status=eq.alerta&iniciado_em=gte.${desde}&limit=1`);
-        if (recentes.length === 0) {
-          const texto = `⚠️ BelPack (BIGO): o Power BI não atualiza desde ${hora(pbiIso)} (${Math.floor(horasParado)} h). Os vendedores estão vendo saldos dessa hora.`;
-          await registrar(env, http, { iniciado_em: agora.toISOString(), status: "alerta", pbi_atualizado_em: pbiIso, rcas, mensagem: texto });
-          await avisar(env, http, { evento: "power_bi_parado", texto, pbi_atualizado_em: pbiIso });
-          return { status: "alerta", pbi_atualizado_em: pbiIso, texto };
-        }
-      }
-      return { status: "sem_mudanca", pbi_atualizado_em: pbiIso, vendedores: rcas.length };
-    }
-
-    // Equipes e vendedores: copia sempre que houver cópia (o supervisor vê os nomes por aqui)
-    await gravarEmLotes(
-      env,
-      http,
-      "bigo_equipes",
-      equipesPbi.map((e) => ({
-        codsupervisor: e.codsupervisor,
-        nome: nomeBonito(e.nome) || `Equipe ${e.codsupervisor}`,
-        ativa: String(e.posicao ?? "").toUpperCase() === "A",
-        atualizado_em: pbiIso,
-      })),
-      "codsupervisor",
-    );
-    await gravarEmLotes(
-      env,
-      http,
-      "bigo_rcas",
-      vendedoresPbi
-        .filter((v) => Number.isInteger(v.codusur))
-        .map((v) => ({
-          codusur: v.codusur,
-          nome: nomeBonito(v.nome) || `RCA ${v.codusur}`,
-          codsupervisor: v.codsupervisor ?? null,
-          ativo: vendedorAtivo(v),
-          atualizado_em: pbiIso,
-        })),
-      "codusur",
-    );
-
-    if (rcas.length === 0) {
-      return { status: "sem_vendedores", pbi_atualizado_em: pbiIso, texto: "Nenhum vendedor com login no app." };
-    }
-
-    // 4) Carteira de cada vendedor (mesma conta de saldo do Power BI:
+    // Carteira de cada vendedor (mesma conta de saldo do Power BI:
     //    SALDODISPONIVEL = LIMITECREDITO - VALORARECEBER - PEDIDOAFATURAR - PEDIDOSPENDBLOQ)
     const lista = rcas.join(", ");
-    const filtro = montarFiltro(todos, lista);
+    const filtro = montarFiltro(lista);
     const clientes = await dax(
       http,
       pbi,
@@ -551,7 +660,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
     const pedidos = await buscarPedidos(http, pbi, { lista, hoje: hojeLocal, filtro });
     const mediaDoCliente = mediaMensal(pedidos, { hoje: hojeLocal, inicioPedidos: soDia(info.inicioPedidos) });
 
-    // 5) Última compra de cada cliente COM O VENDEDOR dele (vendas não canceladas)
+    // Última compra de cada cliente COM O VENDEDOR dele (vendas não canceladas)
     const vendas = await dax(
       http,
       pbi,
@@ -563,11 +672,12 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
 
     // Sem compra com o vendedor no período do Power BI: usa a última compra geral só se ela
     // for mais antiga que esse período; senão fica vazio (app: "Sem compra com você há +90 dias").
-    const linhas = clientes.map((c) => {
+    linhas = clientes.map((c) => {
       const geral = c.dtultcomp ? c.dtultcomp.slice(0, 10) : null;
       const ultima = compraComVendedor.get(`${c.codcli}-${c.codusur}`) ?? (geral && geral < inicioVendas ? geral : null);
       const emAberto = Number(c.receber ?? 0) + Number(c.afaturar ?? 0) + Number(c.pendbloq ?? 0);
       return {
+        empresa,
         codcli: c.codcli,
         nome: String(c.nome ?? "").trim() || `Cliente ${c.codcli}`,
         fantasia: String(c.fantasia ?? "").trim() || null,
@@ -583,16 +693,18 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       };
     });
 
-    // 6) Grava (insere os novos e atualiza os que já existem, pelo codcli)
-    await gravarEmLotes(env, http, "bigo_clientes", linhas, "codcli");
+    // Grava (insere os novos e atualiza os que já existem, pela empresa + codcli)
+    await gravarEmLotes(env, http, "bigo_clientes", linhas, "empresa,codcli");
 
-    // 7) Cliente que saiu da carteira de um vendedor com login: passa para o novo dono
-    //    (não dá para apagar: pode ter pedido de crédito ligado a ele).
-    //    No modo "todos" não precisa: todo cliente do Winthor já veio com o dono atual.
-    const noBanco = todos ? [] : await banco(env, http, `bigo_clientes?select=codcli&codusur=in.(${lista})`);
+    // Cliente que saiu da carteira de um vendedor com login: passa para o novo dono
+    // (não dá para apagar: pode ter pedido de crédito ligado a ele).
+    const noBanco = await lerTudo(env, http, `bigo_clientes?select=empresa,codcli&codusur=in.(${lista})`, "empresa,codcli");
     const doPowerBi = new Set(linhas.map((l) => l.codcli));
-    const sairam = noBanco.map((c) => c.codcli).filter((c) => !doPowerBi.has(c));
-    let transferidos = 0;
+    const sairam = noBanco.filter((c) => c.empresa === empresa && !doPowerBi.has(c.codcli)).map((c) => c.codcli);
+    // Vendedor que trocou de empresa: os clientes copiados da empresa antiga ficam sem dono (0), senão apareceriam em dobro
+    if (noBanco.some((c) => c.empresa !== empresa)) {
+      await banco(env, http, `bigo_clientes?empresa=neq.${empresa}&${filtro.rest}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ codusur: 0 }) });
+    }
     if (sairam.length > 0) {
       const donos = await dax(
         http,
@@ -601,7 +713,7 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       );
       for (const d of donos) {
         if (d.codusur === null || d.codusur === undefined) continue;
-        await banco(env, http, `bigo_clientes?codcli=eq.${d.codcli}`, {
+        await banco(env, http, `bigo_clientes?empresa=eq.${empresa}&codcli=eq.${d.codcli}`, {
           method: "PATCH",
           headers: { Prefer: "return=minimal" },
           body: JSON.stringify({ codusur: d.codusur, atualizado_em: pbiIso }),
@@ -610,37 +722,22 @@ export async function sincronizar(envOriginal, { http = fetch, forcar = false, a
       }
     }
 
-    // 8) Dados da capa (mesmos vendedores): meta e vendas de cada dia do mês,
+    // Dados da capa (mesmos vendedores): meta e vendas de cada dia do mês,
     //    pedidos que ainda não faturaram e títulos em aberto.
     const donoDoCliente = new Map(linhas.map((l) => [l.codcli, l.codusur]));
-    const capa = await copiarCapa(env, http, pbi, { lista, pbiIso, agora, pedidos, donoDoCliente, filtro });
-
-    // Vendedores que têm cliente (no modo "todos" a lista tem também quem não tem carteira)
-    const comCarteira = new Set(linhas.map((l) => l.codusur)).size;
-    const texto =
-      `✅ BelPack (BIGO): saldos atualizados com o Power BI de ${hora(pbiIso)}. ` +
-      `${linhas.length.toLocaleString("pt-BR")} clientes de ${comCarteira} ${comCarteira === 1 ? "vendedor" : "vendedores"}` +
-      (transferidos ? `; ${transferidos} mudaram de vendedor.` : ".");
-    await registrar(env, http, { iniciado_em: agora.toISOString(),
-      status: "ok",
-      pbi_atualizado_em: pbiIso,
-      rcas,
-      clientes: linhas.length,
-      duracao_ms: Date.now() - inicio,
-      mensagem: texto,
-    });
-    await avisar(env, http, { evento: "atualizado", texto, pbi_atualizado_em: pbiIso, clientes: linhas.length, vendedores: comCarteira });
-    return { status: "ok", pbi_atualizado_em: pbiIso, clientes: linhas.length, vendedores: comCarteira, transferidos, capa, duracao_ms: Date.now() - inicio, texto };
-  } catch (erro) {
-    const texto = `❌ BelPack (BIGO): a cópia do Power BI falhou. ${erro instanceof Error ? erro.message : String(erro)}`;
-    try {
-      await registrar(env, http, { iniciado_em: agora.toISOString(), status: "erro", pbi_atualizado_em: pbiIso, rcas, duracao_ms: Date.now() - inicio, mensagem: texto });
-    } catch {
-      // se nem o banco responde, o aviso abaixo ainda tenta chegar
-    }
-    await avisar(env, http, { evento: "erro", texto });
-    return { status: "erro", texto };
+    capa = await copiarCapa(env, http, pbi, { lista, pbiIso, agora, pedidos, donoDoCliente, filtro });
   }
+
+  // Vendedores que têm cliente (no modo "todos" a lista tem também quem não tem carteira)
+  const comCarteira = new Set(linhas.map((l) => l.codusur)).size;
+  const texto =
+    `✅ ${nome} (BIGO): saldos atualizados com o Power BI de ${hora(pbiIso)}. ` +
+    `${linhas.length.toLocaleString("pt-BR")} clientes de ${comCarteira} ${comCarteira === 1 ? "vendedor" : "vendedores"}` +
+    (transferidos ? `; ${transferidos} mudaram de vendedor.` : ".");
+  const duracao_ms = Date.now() - inicio;
+  await registrar(env, http, { empresa, iniciado_em: agora.toISOString(), status: "ok", pbi_atualizado_em: pbiIso, rcas, clientes: linhas.length, duracao_ms, mensagem: texto });
+  await avisar(env, http, { evento: "atualizado", empresa, texto, pbi_atualizado_em: pbiIso, clientes: linhas.length, vendedores: comCarteira });
+  return { empresa, status: "ok", pbi_atualizado_em: pbiIso, clientes: linhas.length, vendedores: comCarteira, transferidos, capa, duracao_ms, texto };
 }
 
 // ---------------------------------------------------------------- porta de entrada (só no Supabase)

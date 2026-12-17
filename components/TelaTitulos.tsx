@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MessageCircle, Unlock } from "lucide-react";
-import { MARCA } from "@/lib/marca";
+import { quemFala } from "@/lib/empresa";
 import { buscarTudo, dataCurta, diasEntre, doVendedor, hojeISO, linkWhatsApp, numero, plural, reais, reaisCent } from "@/lib/telas";
 import { bate, CampoBusca } from "./CampoBusca";
 import Esqueleto from "./Esqueleto";
@@ -104,7 +104,7 @@ export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: nu
     const linhas = ts
       .filter((t) => t.vencimento < hoje)
       .map((t) => `• NF ${t.numnota ?? t.duplicata ?? "-"}: ${reaisCent(t.valor)}, venceu em ${dataCurta(t.vencimento)}`);
-    return [`Olá, ${nome}! Aqui é da ${MARCA.empresa}.`, "Consta em aberto:", ...linhas, "Pode verificar o pagamento? Obrigado!"].join("\n");
+    return [`Olá, ${nome}! Aqui é da ${quemFala()}.`, "Consta em aberto:", ...linhas, "Pode verificar o pagamento? Obrigado!"].join("\n");
   }
 
   return (

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, MapPin, MessageCircle, Phone } from "lucide-react";
-import { MARCA } from "@/lib/marca";
+import { quemFala } from "@/lib/empresa";
 import { supabase } from "@/lib/supabase";
 import { dataCurta, diasEntre, hojeISO, linkLigar, linkMapa, linkWhatsApp, mesCurto, plural, reais } from "@/lib/telas";
 import Esqueleto from "./Esqueleto";
@@ -114,7 +114,7 @@ export default function TelaFicha({ codcli, onVoltar }: { codcli: number; onVolt
         ? `a cada ${Math.round(intervalo / 7)} semanas`
         : `a cada ${Math.max(1, Math.round(intervalo))} dias`;
 
-  const whats = linkWhatsApp(c.telefone, `Olá! Aqui é da ${MARCA.empresa}.`);
+  const whats = linkWhatsApp(c.telefone, `Olá! Aqui é da ${quemFala()}.`);
   const ligar = linkLigar(c.telefone);
 
   return (

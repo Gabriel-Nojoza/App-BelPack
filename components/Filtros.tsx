@@ -18,6 +18,7 @@ import {
   type Situacao,
   type Vencimento,
 } from "@/lib/ritmo";
+import type { CodEmpresa, EmpresaDoApp } from "@/lib/empresa";
 import f from "./filtros.module.css";
 
 // ---------------------------------------------------------------- logo que abre os filtros
@@ -42,6 +43,25 @@ export function FaixaFiltros({ chips, onClick }: { chips: string[]; onClick: () 
         </span>
       ))}
     </button>
+  );
+}
+
+// ---------------------------------------------------------------- botão Todas / BelPack / Nortão
+// Só aparece para quem pode ver as duas empresas (diretoria e gerente).
+let vistas: EmpresaDoApp[] = []; // para o botão não sumir enquanto a próxima tela carrega
+
+export function SeletorEmpresa({ empresas, valor, onMudar }: { empresas?: EmpresaDoApp[]; valor: CodEmpresa | null; onMudar: (e: CodEmpresa | null) => void }) {
+  if (empresas) vistas = empresas;
+  if (vistas.length < 2) return null;
+  const botoes: [CodEmpresa | null, string][] = [[null, "Todas"], ...vistas.map((e): [CodEmpresa, string] => [e.cod, e.nome])];
+  return (
+    <div className={f.empresas} role="group" aria-label="Empresa">
+      {botoes.map(([cod, nome]) => (
+        <button key={nome} type="button" className={valor === cod ? f.empresaOn : undefined} aria-pressed={valor === cod} onClick={() => valor !== cod && onMudar(cod)}>
+          {nome}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -210,7 +230,7 @@ export function PainelFiltros({ aberto, valor, opcoes, erroOpcoes, supervisor = 
         {aviso && <p className={f.aviso}>{aviso}</p>}
 
         <div className={f.botoes}>
-          <button type="button" className={f.limpar} onClick={() => setRascunho({ ...FILTROS_PADRAO })}>
+          <button type="button" className={f.limpar} onClick={() => setRascunho({ ...FILTROS_PADRAO, empresa: valor.empresa })}>
             Limpar
           </button>
           <button type="button" className={f.aplicar} onClick={aplicar}>

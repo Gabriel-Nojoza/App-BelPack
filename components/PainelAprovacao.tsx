@@ -14,8 +14,7 @@ import styles from "./painel.module.css";
 // e chame o resultado de vendedor" (precisa dizer a coluna porque aprovador_id
 // também aponta para bigo_perfis).
 const CAMPOS =
-  "id, tipo, valor, valor_aprovado, status, motivo, num_pedido, valor_pedido, nf, observacao, " +
-  "criado_em, decidido_em, lancado_em, " +
+  "*, " + // "*" e não a lista de colunas: funciona antes e depois da coluna empresa existir
   "cliente:bigo_clientes(codcli, nome, fantasia, limite, credito, disponivel), " +
   "vendedor:bigo_perfis!vendedor_id(nome, codusur)";
 

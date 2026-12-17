@@ -15,6 +15,7 @@ export type ItemMenu = {
 type Props = {
   nome: string;
   descricao: string; // ex.: "Vendedor · RCA 101"
+  empresa?: string | null; // nome no lugar do logo (empresa que ainda não mandou o logo: Nortão)
   itens: ItemMenu[];
   ativo: string;
   onTrocar: (id: string) => void;
@@ -27,7 +28,7 @@ function iniciais(nome: string): string {
   return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
 }
 
-export default function BarraTopo({ nome, descricao, itens, ativo, onTrocar, onSair }: Props) {
+export default function BarraTopo({ nome, descricao, empresa, itens, ativo, onTrocar, onSair }: Props) {
   // O mesmo menu aparece em dois lugares: na barra (computador) e embaixo (celular).
   const botoesMenu = (classeItem: string, classeAtivo: string) =>
     itens.map((item) => {
@@ -55,7 +56,11 @@ export default function BarraTopo({ nome, descricao, itens, ativo, onTrocar, onS
       <header className={styles.barra}>
         <div className={styles.dentro}>
           <div className={styles.marca}>
-            <Image src={MARCA.logo.src} alt={MARCA.empresa} width={MARCA.logo.largura} height={MARCA.logo.altura} priority />
+            {empresa ? (
+              <strong className={styles.nomeEmpresa}>{empresa}</strong>
+            ) : (
+              <Image src={MARCA.logo.src} alt={MARCA.empresa} width={MARCA.logo.largura} height={MARCA.logo.altura} priority />
+            )}
             <span className={styles.produto}>{MARCA.produto}</span>
           </div>
 

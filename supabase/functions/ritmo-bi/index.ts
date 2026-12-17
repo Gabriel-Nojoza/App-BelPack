@@ -15,18 +15,31 @@
 // Só a DIRETORIA (a empresa toda, com lucro e margem):
 // POST { acao: "empresa" | "ano" | "gerentes" | "filiais" | "supervisores" | "vendedores", filtros }
 //   codusur: o supervisor vendo as telas de um vendedor da equipe.
+//   filtros.empresa: "belpack" | "nortao" | vazio (todas as que a pessoa pode ver).
+//
+// DUAS EMPRESAS (BelPack e Nortão), cada uma com o seu modelo no Power BI. A empresa do vendedor é a da equipe
+// dele (bigo_equipes.empresa -> bigo_rcas.empresa, supabase/17-nortao.sql): vendedor e supervisor leem só o modelo
+// da empresa deles; diretoria e gerente leem as duas e o robô soma.
 //
 // Quem pode: vendedor (só ele), supervisor (só a equipe dele), gerente (as equipes da gerência, sem margem)
-// e diretoria (a empresa toda). Confere o login a cada chamada.
+// e diretoria (as duas empresas). Confere o login a cada chamada.
 // Publicar com "Verify JWT" DESLIGADO (o robô confere o login sozinho, como o gerenciar-vendedores).
-// Segredos: os mesmos do sincronizar-clientes (PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET, PBI_DATASET_ID).
-// Precisa do supabase/13-ritmo-bi.sql (tabela do cache).
+// Segredos: os mesmos do sincronizar-clientes (PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET).
+// Precisa do supabase/13-ritmo-bi.sql (tabela do cache) e do 17-nortao.sql (empresa de cada vendedor).
 // Sem bibliotecas (só fetch), para colar no editor do Supabase.
 // =====================================================================
 
-const DATASET = "c015756e-5b30-47fc-bf23-17f68a139d19"; // modelo BELPACK_COMERCIAL_ROBO (desde 17/12/2026; antes BELPACK_COMERCIAL 8774272d). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
+// As duas empresas do app, cada uma com o seu modelo no workspace Z_BIGO_BELPACK. Se o código do modelo sumir
+// (publicar de novo pode criar outro), o robô acha pelo nome.
+// ATENÇÃO: até 04/12/2026 os dois modelos têm os MESMOS pedidos (a Nortão nasceu de uma cópia da BelPack).
+// Nunca somar os dois inteiros: cada vendedor conta só no modelo da empresa dele (bigo_rcas.empresa).
+const EMPRESAS = {
+  belpack: { nome: "BelPack", dataset: "c015756e-5b30-47fc-bf23-17f68a139d19", modelo: "BELPACK_COMERCIAL_ROBO" },
+  nortao: { nome: "Nortão", dataset: "09be64bd-f14b-4f9a-b1e4-aeb7d4a331f6", modelo: "NORTAO_NORTEPACK_ROBO" },
+};
+const empresaOk = (e) => (Object.hasOwn(EMPRESAS, e ?? "") ? e : "belpack");
 const CACHE_MINUTOS = 10;
-const VERSAO = 6; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI; 5 = cadastros e "faltam" do BI; 6 = modelo BELPACK_COMERCIAL_ROBO
+const VERSAO = 7; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI; 5 = cadastros e "faltam" do BI; 6 = modelo BELPACK_COMERCIAL_ROBO; 7 = duas empresas e lucro oficial
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -74,7 +87,7 @@ async function banco(env, http, caminho, opcoes = {}) {
   return texto ? JSON.parse(texto) : null;
 }
 
-// Quem está chamando e quais vendedores pode ver
+// Quem está chamando e quais vendedores pode ver (cada vendedor com a empresa dele: bigo_rcas.empresa)
 async function quemChamou(env, http, authorization) {
   const token = (authorization ?? "").replace(/^Bearer\s+/i, "");
   if (!token) throw new ErroDoUsuario("Faça login de novo.");
@@ -85,18 +98,18 @@ async function quemChamou(env, http, authorization) {
   const usuario = await r.json();
   const [perfil] = await banco(env, http, `bigo_perfis?select=*&id=eq.${encodeURIComponent(usuario.id)}`);
   if (!perfil || !perfil.ativo) throw new ErroDoUsuario("Acesso não encontrado.");
-  // Diretoria: a empresa toda (rcas = null = sem filtro de vendedor) e vê lucro e margem
-  if (perfil.papel === "diretoria") return { papel: "diretoria", rcas: null, margem: true };
+  // Diretoria: todos os vendedores das duas empresas; vê lucro e margem
+  if (perfil.papel === "diretoria") return { papel: "diretoria", rcas: await banco(env, http, "bigo_rcas?select=*&order=codusur"), margem: true };
   // Gerente: as telas da diretoria, só com os vendedores das equipes da gerência dele e sem lucro e margem
   if (perfil.papel === "gerente" && Number.isInteger(perfil.codgerente)) {
     return { papel: "gerente", rcas: await vendedoresDaGerencia(env, http, perfil.codgerente), margem: false };
   }
   if (perfil.papel === "vendedor" && Number.isInteger(perfil.codusur)) {
-    const rcas = await banco(env, http, `bigo_rcas?select=codusur,nome&codusur=eq.${perfil.codusur}`);
+    const rcas = await banco(env, http, `bigo_rcas?select=*&codusur=eq.${perfil.codusur}`);
     return { papel: "vendedor", rcas: rcas.length ? rcas : [{ codusur: perfil.codusur, nome: "" }] };
   }
   if (perfil.papel === "supervisor" && Number.isInteger(perfil.codsupervisor)) {
-    const rcas = await banco(env, http, `bigo_rcas?select=codusur,nome&codsupervisor=eq.${perfil.codsupervisor}&ativo=eq.true&order=codusur`);
+    const rcas = await banco(env, http, `bigo_rcas?select=*&codsupervisor=eq.${perfil.codsupervisor}&ativo=eq.true&order=codusur`);
     return { papel: "supervisor", rcas };
   }
   throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
@@ -105,10 +118,11 @@ async function quemChamou(env, http, authorization) {
 // Vendedores da gerência = os das equipes (supervisores) que venderam pela gerência nos últimos 120 dias
 // (PEDIDOS[CODGERENTE] do Winthor), com a equipe de cada vendedor como está no app (bigo_rcas).
 async function vendedoresDaGerencia(env, http, codgerente) {
-  const linhas = await powerBi(env, http, `EVALUATE CALCULATETABLE(VALUES(PEDIDOS[CODSUPERVISOR]), PEDIDOS[CODGERENTE] = ${codgerente}, PEDIDOS[DATA] >= TODAY() - 120)`);
+  const consulta = `EVALUATE CALCULATETABLE(VALUES(PEDIDOS[CODSUPERVISOR]), PEDIDOS[CODGERENTE] = ${codgerente}, PEDIDOS[DATA] >= TODAY() - 120)`;
+  const linhas = (await Promise.all(Object.keys(EMPRESAS).map((e) => powerBi({ ...env, EMPRESA: e }, http, consulta)))).flat();
   const equipes = [...new Set(linhas.map((l) => Number(l.CODSUPERVISOR)).filter((n) => Number.isInteger(n) && n > 0))];
   if (!equipes.length) throw new ErroDoUsuario("Nenhuma equipe encontrada para a sua gerência no Power BI.");
-  return banco(env, http, `bigo_rcas?select=codusur,nome&codsupervisor=in.(${equipes.join(",")})&order=codusur`);
+  return banco(env, http, `bigo_rcas?select=*&codsupervisor=in.(${equipes.join(",")})&order=codusur`);
 }
 
 // ---------------------------------------------------------------- Power BI
@@ -132,10 +146,9 @@ async function tokenPowerBi(env, http) {
 }
 
 // O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
-// Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
-const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK (segredo PBI_WORKSPACE_ID tem prioridade)
-const NOME_MODELO = "BELPACK_COMERCIAL_ROBO"; // segredo PBI_DATASET_NOME tem prioridade
-let modeloPeloNome = null; // id achado pelo nome (vale enquanto o robô estiver aceso)
+// env.EMPRESA diz de qual empresa é a pergunta. Se o código da constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
+const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK
+const modeloPeloNome = {}; // empresa -> id achado pelo nome (vale enquanto o robô estiver aceso)
 async function consultarModelo(env, http, token, consulta) {
   const pedir = (id) =>
     http(`https://api.powerbi.com/v1.0/myorg/datasets/${id}/executeQueries`, {
@@ -143,17 +156,18 @@ async function consultarModelo(env, http, token, consulta) {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
     });
-  const atual = modeloPeloNome ?? (env.PBI_DATASET_ID || DATASET);
+  const empresa = empresaOk(env.EMPRESA);
+  const atual = modeloPeloNome[empresa] ?? EMPRESAS[empresa].dataset;
   let r = await pedir(atual);
   if (r.status === 404) {
-    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${env.PBI_WORKSPACE_ID || WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
+    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
     if (l.ok) {
-      const nome = env.PBI_DATASET_NOME || NOME_MODELO;
+      const nome = EMPRESAS[empresa].modelo;
       const [achado] = ((await l.json()).value ?? [])
         .filter((d) => d.name === nome)
         .sort((a, b) => String(b.createdDate ?? "").localeCompare(String(a.createdDate ?? "")));
       if (achado && achado.id !== atual) {
-        modeloPeloNome = achado.id;
+        modeloPeloNome[empresa] = achado.id;
         r = await pedir(achado.id);
       }
     }
@@ -198,7 +212,8 @@ export function limparFiltros(bruto) {
   const fornecedor = Number.isInteger(Number(f.fornecedor)) && Number(f.fornecedor) > 0 ? Number(f.fornecedor) : null;
   const vendedores = inteiros(f.vendedores);
   const vencimento = ["todos", "mes", "anterior"].includes(f.vencimento) ? f.vencimento : "todos";
-  return { tipos: tipos.length ? tipos.sort((a, b) => a - b) : [1, 5], periodo, de, ate, filial, fornecedor, vendedores, vencimento };
+  const empresa = Object.hasOwn(EMPRESAS, f.empresa ?? "") ? f.empresa : null; // null = todas as que a pessoa pode ver
+  return { tipos: tipos.length ? tipos.sort((a, b) => a - b) : [1, 5], periodo, de, ate, filial, fornecedor, vendedores, vencimento, empresa };
 }
 
 // Datas do período escolhido.
@@ -226,6 +241,7 @@ export function montarPeriodo(f, hoje) {
 // ---------------------------------------------------------------- consultas DAX
 const P = "PEDIDOS";
 const F = "VENDAS_RESUMO_FATURAMENTO";
+const DIA = "'Conf Data'[Data]"; // calendário das medidas oficiais "APP ..."
 const M = "'353_CADASTRAR_META_DIARIA'";
 const T = "'1219_contas_areceber'";
 
@@ -501,13 +517,26 @@ function datasDax(c, p) {
   VAR _mf = ${dataDax(p.mesFim)}`;
 }
 
+// Lucro e margem = medidas oficiais do BI ("APP ...", tabela Conf Indicadores; regra: todo número do app é igual ao do BI).
+//   Lucro = [APP Lucro] (faturado − devoluções − custo)      Margem = lucro ÷ [APP Venda bruta]
+// Elas só entendem os filtros das tabelas de cadastro, por isso não usam os filtros do PEDIDOS.
+// "extra" = um filtro a mais, ex.: TREATAS({g}, Supervisor[CODSUPERVISOR])
+function oficial(rcas, f, ...extra) {
+  const filtros = [
+    "REMOVEFILTERS()",
+    rcas ? `TREATAS({${rcas.join(", ")}}, PCUSUARI[CODUSUR])` : null,
+    `TREATAS({${f.tipos.join(", ")}}, CONDVENDA[Tipo Venda])`,
+    f.filial ? `TREATAS({"${f.filial}"}, 'Nome Filial'[Cod])` : null,
+    ...extra,
+  ].filter(Boolean);
+  return (medida, de, ate) => `CALCULATE(${medida}, ${filtros.join(", ")}, FILTER(ALL(${DIA}), ${DIA} >= ${de} && ${DIA} <= ${ate}))`;
+}
+
 // Medidas comparadas (atual, ano anterior, acumulado do ano e do ano anterior).
 // "extra" = filtros a mais dentro de cada CALCULATE (o resumo usa; a lista já filtra pelo SUMMARIZECOLUMNS).
-// margem = true (só diretoria): traz também o custo, para lucro e margem.
-const CUSTO = `SUM(${P}[VLCUSTOFIN])`;
-// custoAnterior = true (só a capa): o custo do ano anterior. Pedir esse custo na lista de fornecedores fazia o
-// Power BI devolver em "valor1" o acumulado do ano passado inteiro (visto em 17/12/2026, nos dois modelos).
-function medidasComparadas(extra = [], margem = false, custoAnterior = false) {
+// margem (só diretoria) = função (medida, de, ate) -> conta oficial do BI (ver "oficial"): traz lucro e venda bruta.
+// anterior = true (só a capa): também do ano anterior.
+function medidasComparadas(extra = [], margem = null, anterior = false) {
   const m = (expr, de, ate) => `CALCULATE(${[expr, entre(de, ate), ...extra].join(", ")})`;
   const clientes = `DISTINCTCOUNT(${P}[CODCLI])`;
   const produtos = `DISTINCTCOUNT(${P}[CODPROD])`;
@@ -520,8 +549,10 @@ function medidasComparadas(extra = [], margem = false, custoAnterior = false) {
     `"clientes1", ${m(clientes, "_ini1", "_fim1")}`,
     `"produtos", ${m(produtos, "_ini", "_fim")}`,
     `"produtos1", ${m(produtos, "_ini1", "_fim1")}`,
-    margem ? `"custo", ${m(CUSTO, "_ini", "_fim")}` : null,
-    margem && custoAnterior ? `"custo1", ${m(CUSTO, "_ini1", "_fim1")}` : null,
+    margem ? `"lucro", ${margem("[APP Lucro]", "_ini", "_fim")}` : null,
+    margem ? `"bruta", ${margem("[APP Venda bruta]", "_ini", "_fim")}` : null,
+    margem && anterior ? `"lucro1", ${margem("[APP Lucro]", "_ini1", "_fim1")}` : null,
+    margem && anterior ? `"bruta1", ${margem("[APP Venda bruta]", "_ini1", "_fim1")}` : null,
   ]
     .filter(Boolean)
     .join(",\n  ");
@@ -534,7 +565,7 @@ export function consultaListaFornecedores(rcas, f, p, margem = false) {
 EVALUATE
 SUMMARIZECOLUMNS(${P}[CODFORNEC],
   ${filtrosTabela(rcas, f, null, dataDax(c.desde), "_fim").join(",\n  ")},
-  ${medidasComparadas([], margem)},
+  ${medidasComparadas([], margem ? (m, de, ate) => `VAR g = SELECTEDVALUE(${P}[CODFORNEC]) RETURN ${oficial(rcas, f, "TREATAS({g}, PCFORNEC[CODFORNEC])")(m, de, ate)}` : null)},
   "nome", VAR cf = SELECTEDVALUE(${P}[CODFORNEC]) RETURN CALCULATE(MAX(PCFORNEC[Fornecedor]), REMOVEFILTERS(), PCFORNEC[CODFORNEC] = cf))`;
 }
 
@@ -546,7 +577,7 @@ export function consultaResumoFornecedor(rcas, f, p, fornecedor = null, margem =
   return `${datasDax(c, p)}
 EVALUATE
 ROW(
-  ${medidasComparadas(filtros, margem)},
+  ${medidasComparadas(filtros, margem ? oficial(rcas, f, fornecedor ? `TREATAS({${fornecedor}}, PCFORNEC[CODFORNEC])` : null) : null)},
   "uteis", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${meta}, ${M}[DATA] >= _mi && ${M}[DATA] <= _mf),
   "passados", CALCULATE(DISTINCTCOUNT(${M}[DATA]), ${meta}, ${M}[DATA] >= _mi && ${M}[DATA] <= _fim),
   "desde", CALCULATE(MIN(${P}[DATA]), REMOVEFILTERS()),
@@ -567,11 +598,11 @@ ADDCOLUMNS(GENERATESERIES(1, 12, 1),
 }
 
 // Produtos mais vendidos do fornecedor no período (com o mesmo período do ano anterior)
-export function consultaProdutosFornecedor(rcas, f, p, fornecedor) {
+export function consultaProdutosFornecedor(rcas, f, p, fornecedor, quantos = 8) {
   const c = periodosComparados(p);
   return `${datasDax(c, p)}
 EVALUATE
-TOPN(8,
+TOPN(${quantos},
   SUMMARIZECOLUMNS(${P}[CODPROD],
     ${filtrosTabela(rcas, f, fornecedor, dataDax(c.ini1 < c.ini ? c.ini1 : c.ini), "_fim").join(",\n    ")},
     "valor", CALCULATE(${VALOR}, ${entre("_ini", "_fim")}),
@@ -582,11 +613,11 @@ TOPN(8,
 }
 
 // Categorias (seção do produto) do fornecedor no período
-export function consultaSecoesFornecedor(rcas, f, p, fornecedor) {
+export function consultaSecoesFornecedor(rcas, f, p, fornecedor, quantos = 6) {
   const c = periodosComparados(p);
   return `${datasDax(c, p)}
 EVALUATE
-TOPN(6,
+TOPN(${quantos},
   SUMMARIZECOLUMNS(PCPRODUTOS[SECAO],
     ${filtrosTabela(rcas, f, fornecedor, dataDax(c.ini1 < c.ini ? c.ini1 : c.ini), "_fim").join(",\n    ")},
     "valor", CALCULATE(${VALOR}, ${entre("_ini", "_fim")}),
@@ -595,7 +626,7 @@ TOPN(6,
   [valor], DESC)`;
 }
 
-// ---- Diretoria: a empresa toda (rcas = null), com lucro e margem (custo = PEDIDOS[VLCUSTOFIN])
+// ---- Diretoria: a empresa toda (rcas = null), com lucro e margem
 
 // "2026-11-29" -> "2026-10-29" (31/03 vira 28 ou 29/02)
 export function umMesAntes(iso) {
@@ -632,7 +663,7 @@ VAR antes = CALCULATETABLE(VALUES(${P}[CODCLI]), ${[...base, `FILTER(ALL(${P}[DA
 VAR agora = CALCULATETABLE(VALUES(${P}[CODCLI]), ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _ini && ${P}[DATA] <= _fim)`].join(", ")})
 VAR parados = EXCEPT(antes, agora)
 RETURN ROW(
-  ${medidasComparadas(base, margem, true)},
+  ${medidasComparadas(base, margem ? oficial(rcas, f) : null, true)},
   "mesAnt", ${em(VALOR, "_pi", "_pf")},
   "pedidos", ${em(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim")},
   "aberto", ${em(VALOR, "_ini", "_fim", abertos)},
@@ -647,10 +678,10 @@ RETURN ROW(
   "ativos", COUNTROWS(antes),
   "parados", COUNTROWS(parados),
   "paradosValor", CALCULATE(${VALOR}, ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _q0 && ${P}[DATA] < _ini)`, `TREATAS(parados, ${P}[CODCLI])`].join(", ")}),
-  "gerentes", ${em(`DISTINCTCOUNT(${P}[CODGERENTE])`, "_ini", "_fim")},
+  "listaGerentes", ${em(`CONCATENATEX(VALUES(${P}[CODGERENTE]), ${P}[CODGERENTE], ",")`, "_ini", "_fim")},
   "supervisores", ${em(`DISTINCTCOUNT(${P}[CODSUPERVISOR])`, "_ini", "_fim")},
   "vendedores", ${em(`DISTINCTCOUNT(${P}[CODUSUR])`, "_ini", "_fim")},
-  "filiais", ${em(`DISTINCTCOUNT(${P}[CODFILIAL])`, "_ini", "_fim")},
+  "listaFiliais", ${em(`CONCATENATEX(VALUES(${P}[CODFILIAL]), ${P}[CODFILIAL], ",")`, "_ini", "_fim")},
   "desde", CALCULATE(MIN(${P}[DATA]), REMOVEFILTERS()),
   "atualizado", MAX(Atualizacao[Data e Hora Certa])
 )`;
@@ -668,7 +699,7 @@ ADDCOLUMNS(GENERATESERIES(1, 12, 1),
   "valor", VAR m = [Value] RETURN ${soma(VALOR, ano, p.fim)},
   "valor1", VAR m = [Value] RETURN ${soma(VALOR, ano - 1, umAnoAntes(p.fim))},
   "meta", VAR m = [Value] RETURN CALCULATE(SUM(${M}[VLVENDAPREV]), ${[...meta, `${M}[DATA] >= DATE(${ano}, m, 1) && ${M}[DATA] <= EOMONTH(DATE(${ano}, m, 1), 0)`].join(", ")})${
-    margem ? `,\n  "custo", VAR m = [Value] RETURN ${soma(CUSTO, ano, p.fim)}` : ""
+    margem ? ["lucro:[APP Lucro]", "bruta:[APP Venda bruta]"].map((x) => `,\n  "${x.slice(0, 5)}", VAR m = [Value] RETURN ${oficial(rcas, f)(x.slice(6), `DATE(${ano}, m, 1)`, fimMesAte(ano, p.fim))}`).join("") : ""
   })`;
 }
 
@@ -688,6 +719,7 @@ ROW(
 const DIMENSAO = {
   gerentes: {
     col: `${P}[CODGERENTE]`,
+    cadastro: "Gerente[CODGERENTE]",
     nome: `CALCULATE(MAX(Gerente[NOMEGERENTE]), REMOVEFILTERS(), Gerente[CODGERENTE] = g)`,
     // a meta do gerente = a meta dos vendedores que venderam por ele no período
     meta: (datas, filial) =>
@@ -695,16 +727,19 @@ const DIMENSAO = {
   },
   filiais: {
     col: `${P}[CODFILIAL]`,
+    cadastro: "'Nome Filial'[Cod]",
     nome: `CALCULATE(MAX('Nome Filial'[Filial]), REMOVEFILTERS(), 'Nome Filial'[Cod] & "" = g & "")`,
     meta: (datas) => `CALCULATE(SUM(${M}[VLVENDAPREV]), REMOVEFILTERS(), ${M}[CODFILIAL] & "" = g & "", ${datas})`,
   },
   supervisores: {
     col: `${P}[CODSUPERVISOR]`,
+    cadastro: "Supervisor[CODSUPERVISOR]",
     nome: `CALCULATE(MAX(Supervisor[NOME]), REMOVEFILTERS(), Supervisor[CODSUPERVISOR] = g)`,
     meta: (datas, filial) => `CALCULATE(SUM(${M}[VLVENDAPREV]), ${["REMOVEFILTERS()", `${M}[CODSUPERVISOR] = g`, datas, filial].filter(Boolean).join(", ")})`,
   },
   vendedores: {
     col: `${P}[CODUSUR]`,
+    cadastro: "PCUSUARI[CODUSUR]",
     nome: `CALCULATE(MAX(PCUSUARI[NOME]), REMOVEFILTERS(), PCUSUARI[CODUSUR] = g)`,
     meta: (datas, filial) => `CALCULATE(SUM(${M}[VLVENDAPREV]), ${["REMOVEFILTERS()", `${M}[CODUSUR] = g`, datas, filial].filter(Boolean).join(", ")})`,
   },
@@ -726,7 +761,7 @@ SUMMARIZECOLUMNS(${d.col},
   "pedidos", ${m(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim")},
   "vendedores", ${m(`DISTINCTCOUNT(${P}[CODUSUR])`, "_ini", "_fim")},
   "ano", ${m(VALOR, "_a0", "_fim")},
-  "ano1", ${m(VALOR, "_a1", "_fim1")},${margem ? `\n  "custo", ${m(CUSTO, "_ini", "_fim")},` : ""}
+  "ano1", ${m(VALOR, "_a1", "_fim1")},${margem ? ["lucro:[APP Lucro]", "bruta:[APP Venda bruta]"].map((x) => `\n  "${x.slice(0, 5)}", VAR g = SELECTEDVALUE(${d.col}) RETURN ${oficial(rcas, f, `TREATAS({g}, ${d.cadastro})`)(x.slice(6), "_ini", "_fim")},`).join("") : ""}
   "meta", VAR g = SELECTEDVALUE(${d.col}) RETURN ${d.meta(datasMeta, filialMeta)},
   "nome", VAR g = SELECTEDVALUE(${d.col}) RETURN ${d.nome})`;
 }
@@ -734,6 +769,58 @@ SUMMARIZECOLUMNS(${d.col},
 // ---------------------------------------------------------------- contas
 const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? 0 : Number(v));
 const r2 = (v) => Math.round(v * 100) / 100;
+
+// ---- Juntar as empresas
+// Faz a mesma pergunta a cada empresa (só com os vendedores dela) e soma as linhas de mesma "chave".
+// Datas: "desde" = a mais nova e "atualizado" = a mais antiga (vale o que as duas têm). Dias úteis não se somam.
+// Colunas "lista..." (ex.: "1,2") são emendadas; quem conta é o quantosNaLista, sem repetir.
+const FICA_O_MAIOR = ["desde", "uteis", "passados"];
+const quantosNaLista = (v) => new Set(String(v ?? "").split(",").map((x) => x.trim()).filter(Boolean)).size;
+export function somarLinhas(listas, chave = null) {
+  if (listas.length === 1) return listas[0];
+  const juntas = new Map();
+  for (const l of listas.flat()) {
+    const k = chave ? String(l[chave] ?? "").trim() : "";
+    const x = juntas.get(k);
+    if (!x) {
+      juntas.set(k, { ...l });
+      continue;
+    }
+    for (const [c, v] of Object.entries(l)) {
+      if (c === chave || v === null || v === undefined || v === "") continue;
+      const a = x[c];
+      if (a === null || a === undefined || a === "") x[c] = v;
+      else if (c.startsWith("lista")) x[c] = `${a},${v}`;
+      else if (c === "atualizado") x[c] = v < a ? v : a;
+      else if (FICA_O_MAIOR.includes(c)) x[c] = v > a ? v : a;
+      else if (typeof v === "number" && typeof a === "number") x[c] = a + v;
+    }
+  }
+  return [...juntas.values()];
+}
+const emTodas = async (http, partes, consulta, chave = null) => somarLinhas(await Promise.all(partes.map((x) => powerBi(x.env, http, consulta(x.rcas)))), chave);
+
+// Produtos diferentes vendidos pelas DUAS empresas: o mesmo produto nas duas conta uma vez só
+// (o resto das contas pode ser somado; contagem de produtos, não).
+function consultaProdutosDiferentes(rcas, f, p, fornecedor = null) {
+  const c = periodosComparados(p);
+  return `${datasDax(c, p)}
+EVALUATE
+SUMMARIZECOLUMNS(${P}[CODFORNEC], ${P}[CODPROD],${fornecedor ? " PCPRODUTOS[SECAO]," : ""}
+  ${filtrosTabela(rcas, f, fornecedor, dataDax(c.ini1 < c.ini ? c.ini1 : c.ini), "_fim").join(",\n  ")},
+  "agora", CALCULATE(COUNTROWS(${P}), ${entre("_ini", "_fim")}),
+  "antes", CALCULATE(COUNTROWS(${P}), ${entre("_ini1", "_fim1")}))`;
+}
+async function produtosDiferentes(http, partes, f, p, fornecedor = null) {
+  if (partes.length < 2) return null; // uma empresa só: a contagem da consulta já está certa
+  const linhas = (await Promise.all(partes.map((x) => powerBi(x.env, http, consultaProdutosDiferentes(x.rcas, f, p, fornecedor))))).flat();
+  const conta = (quais) => new Set(quais.map((l) => l.CODPROD)).size;
+  const agora = linhas.filter((l) => num(l.agora) > 0);
+  return {
+    total: { produtos: conta(agora), produtos1: conta(linhas.filter((l) => num(l.antes) > 0)) },
+    de: (coluna, valor) => conta(agora.filter((l) => String(l[coluna] ?? "").trim() === String(valor ?? "").trim())),
+  };
+}
 
 // ---- Regras da página Ritmo do BI (as mesmas para vendedor, equipe, gerente, filial e empresa)
 // Calendário: dia útil = dia em que a EMPRESA tem meta (equipe sem meta também tem "faltam N dias").
@@ -804,8 +891,11 @@ export function totalRitmo(lista, cal) {
 
 // Diretoria: a Ritmo da empresa (ou dos vendedores escolhidos), vendedor por vendedor, com equipe e gerente.
 // linhasD: reaproveita o calendário já buscado (ex.: uma consulta por filial).
-async function ritmoDaEmpresa(env, http, rcas, f, p, linhasD = null) {
-  const [linhasV, dias] = await Promise.all([powerBi(env, http, consultaVendedores(rcas, f, p, true)), linhasD ?? powerBi(env, http, consultaDias(rcas, f, p))]);
+async function ritmoDaEmpresa(http, partes, f, p, linhasD = null) {
+  const [linhasV, dias] = await Promise.all([
+    Promise.all(partes.map((x) => powerBi(x.env, http, consultaVendedores(x.rcas, f, p, true)))).then((l) => l.flat()),
+    linhasD ?? emTodas(http, partes, (rcas) => consultaDias(rcas, f, p), "Date"),
+  ]);
   const cal = calendarioRitmo(dias, p);
   const vendedores = linhasV
     .map((l) => ({ ...linhaRitmo(l, cal), nome: String(l.nome ?? "").trim() || `RCA ${num(l.codusur)}`, sup: num(l.sup), ger: num(l.ger) }))
@@ -892,8 +982,8 @@ function montarResumo(l, p, comp) {
     produtos: num(l.produtos),
     produtos1: comp.temMesmoPeriodo ? num(l.produtos1) : null,
     tendencia: passados > 0 && uteis > passados ? r2((valor / passados) * uteis) : valor,
-    // lucro e margem: só vêm quando quem pediu é a diretoria (a consulta traz o custo)
-    margem: "custo" in l ? margemDe(valor, num(l.custo)) : null,
+    // lucro e margem: só vêm quando quem pediu é a diretoria (a consulta traz o lucro)
+    margem: "lucro" in l ? margemDe(l.lucro, l.bruta) : null,
     periodo: { ...p, diasUteis: uteis, diasPassados: passados, diasRestantes: Math.max(0, uteis - passados), ritmo: uteis ? passados / uteis : 0 },
   };
 }
@@ -914,7 +1004,7 @@ export function montarFornecedores({ linhas, resumo, p, hoje }) {
       ano1: comp.temAno ? r2(num(l.ano1)) : null,
       clientes: num(l.clientes),
       produtos: num(l.produtos),
-      margem: "custo" in l ? margemDe(num(l.valor), num(l.custo)) : null,
+      margem: "lucro" in l ? margemDe(l.lucro, l.bruta) : null,
     }))
     .sort((a, b) => b.valor - a.valor);
   const { periodo, ...resto } = total;
@@ -970,7 +1060,7 @@ export function montarRaioX({ fornecedor, resumo, meses, produtos, secoes, p, ho
 }
 
 // ---- Diretoria
-const margemDe = (valor, custo) => (valor > 0 && custo > 0 ? r2(((valor - custo) / valor) * 100) : null);
+const margemDe = (lucro, bruta) => (num(bruta) > 0 && lucro !== null && lucro !== undefined ? r2((num(lucro) / num(bruta)) * 100) : null);
 // Margem fora de 0–80% = custo inconsistente na fonte (não mostra)
 const margemSensata = (m) => (m !== null && m >= 0 && m <= 80 ? m : null);
 
@@ -1028,7 +1118,6 @@ function montarEmpresaPedidos({ l, p, hoje, margem }) {
   const meta = r2(num(l.meta));
   const pedidos = num(l.pedidos);
   const tabela = num(l.tabela);
-  const custo = num(l.custo);
   return {
     hoje,
     desde,
@@ -1056,15 +1145,15 @@ function montarEmpresaPedidos({ l, p, hoje, margem }) {
       produtos: num(l.produtos),
       pedidos,
       ticket: pedidos > 0 ? r2(valor / pedidos) : 0,
-      lucro: margem ? r2(valor - custo) : null,
-      margem: margem ? margemDe(valor, custo) : null,
+      lucro: margem ? r2(num(l.lucro)) : null,
+      margem: margem ? margemDe(l.lucro, l.bruta) : null,
       // Margem do mesmo período do ano anterior: só quando o custo daquela época é confiável
       // (na BelPack, antes de jun/2026 o custo sai maior que a venda: aí fica vazio)
-      margem1: margem && comp.temMesmoPeriodo ? margemSensata(margemDe(num(l.valor1), num(l.custo1))) : null,
-      gerentes: num(l.gerentes),
+      margem1: margem && comp.temMesmoPeriodo ? margemSensata(margemDe(l.lucro1, l.bruta1)) : null,
+      gerentes: quantosNaLista(l.listaGerentes),
       supervisores: num(l.supervisores),
       vendedores: num(l.vendedores),
-      filiais: num(l.filiais),
+      filiais: quantosNaLista(l.listaFiliais),
       ativos: num(l.ativos), // compraram nos 3 meses antes do período
       parados: num(l.parados), // ...e ainda não compraram no período
       paradosMes: r2(num(l.paradosValor) / 3), // quanto eles compravam por mês
@@ -1086,7 +1175,7 @@ export function montarAno({ linhas, u, p, hoje, margem }) {
         valor,
         meta: r2(num(l.meta)) || null,
         anterior: desde && desde <= inicioAnt ? r2(num(l.valor1)) : null,
-        margem: margem && valor ? margemSensata(margemDe(valor, num(l.custo))) : null,
+        margem: margem && valor ? margemSensata(margemDe(l.lucro, l.bruta)) : null,
         aberto: m === mesFim, // o mês do período ainda pode estar em andamento
       };
     })
@@ -1106,22 +1195,23 @@ export function montarAno({ linhas, u, p, hoje, margem }) {
   };
 }
 
+const COLUNA_DO_RANKING = { gerentes: "CODGERENTE", filiais: "CODFILIAL", supervisores: "CODSUPERVISOR", vendedores: "CODUSUR" };
+
 // Rankings da diretoria.
 //   Meta, % (faturado + aberto ÷ meta), tendência e os indicadores da Ritmo vêm de "rt" (as mesmas contas da
-//   página Ritmo do BI, agrupadas em "grupos"); crescimento, lucro e margem vêm dos pedidos enviados ("linhas").
+//   página Ritmo do BI, agrupadas em "grupos"); o crescimento vem dos pedidos enviados e o lucro e a margem, das medidas oficiais do BI ("linhas").
 export function montarRanking({ linhas, u, dim, p, hoje, margem, rt = null, grupos = null }) {
   const desde = soDia(u.desde);
   const comp = comparacoes(p, desde);
   const periodo = rt ? periodoDoCalendario(p, rt.cal, hoje) : periodoComUteis(p, u, hoje);
-  const col = { gerentes: "CODGERENTE", filiais: "CODFILIAL", supervisores: "CODSUPERVISOR", vendedores: "CODUSUR" }[dim];
+  const col = COLUNA_DO_RANKING[dim];
   const doPedido = new Map(linhas.map((l) => [String(l[col] ?? "").trim(), l]));
   const codigos = grupos ? [...grupos.keys()] : [...doPedido.keys()];
   const linhasOk = codigos
     .map((cod) => {
       const l = doPedido.get(cod) ?? {};
       const g = grupos?.get(cod) ?? null;
-      const valor = r2(num(l.valor)); // pedidos enviados: base do crescimento, do lucro e da margem
-      const custo = num(l.custo);
+      const valor = r2(num(l.valor)); // pedidos enviados: base do crescimento
       const meta = g ? g.total.meta : r2(num(l.meta));
       const tendencia = g ? g.total.tendencia : tendenciaDe(valor, periodo);
       return {
@@ -1129,8 +1219,9 @@ export function montarRanking({ linhas, u, dim, p, hoje, margem, rt = null, grup
         nome: String(l.nome ?? "").trim() || String(g?.nome ?? "").trim(),
         valor,
         valor1: comp.temMesmoPeriodo ? r2(num(l.valor1)) : null,
-        lucro: margem ? r2(valor - custo) : null,
-        margem: margem ? margemDe(valor, custo) : null,
+        lucro: margem ? r2(num(l.lucro)) : null,
+        bruta: num(l.bruta), // só para a margem do total (sai da resposta no fim)
+        margem: margem ? margemDe(l.lucro, l.bruta) : null,
         ano: r2(num(l.ano)),
         ano1: comp.temAno ? r2(num(l.ano1)) : null,
         ...(g
@@ -1156,7 +1247,6 @@ export function montarRanking({ linhas, u, dim, p, hoje, margem, rt = null, grup
     );
   const soma = (k) => linhasOk.reduce((s, x) => s + num(x[k]), 0);
   const valor = r2(soma("valor"));
-  const custoTotal = margem ? linhasOk.reduce((s, x) => s + (x.valor - (x.lucro ?? 0)), 0) : 0;
   // Total = a empresa (TOTAL GERAL da Ritmo), não a soma das linhas (um vendedor pode aparecer em 2 filiais)
   const geral = rt ? numerosDaRitmo(rt.total) : { realizado: valor, meta: r2(soma("meta")) };
   const meta = geral.meta;
@@ -1173,9 +1263,9 @@ export function montarRanking({ linhas, u, dim, p, hoje, margem, rt = null, grup
       pct: rt ? geral.pct : meta > 0 ? (valor / meta) * 100 : null,
       tendencia: rt ? geral.tendencia : tendenciaDe(valor, periodo),
       valor1: comp.temMesmoPeriodo ? r2(soma("valor1")) : null,
-      margem: margem ? margemDe(valor, custoTotal) : null,
+      margem: margem ? margemDe(soma("lucro"), soma("bruta")) : null,
     },
-    linhas: linhasOk,
+    linhas: linhasOk.map(({ bruta: _, ...x }) => x),
   };
 }
 
@@ -1220,10 +1310,11 @@ async function gravarCache(env, http, chave, resposta, agora) {
 // "Hoje" do Power BI. A página Ritmo calcula "Mês atual até ontem" (Calendario[Periodo Foto]) na hora em que o
 // modelo é atualizado: se o modelo não foi atualizado hoje, o BI continua no dia da última atualização.
 // hoje do BI = dia seguinte ao fim desse período (ou o dia da atualização, se o período estiver vazio); nunca depois de hoje.
-async function hojeDoBi(env, http, hojeReal, agora) {
-  const chave = await chaveDoCache({ v: VERSAO, acao: "hojeDoBi", hojeReal });
+// Junto, guarda os horários agendados da atualização, para a tela dizer a próxima.
+async function situacaoDoBi(env, http, hojeReal, agora) {
+  const chave = await chaveDoCache({ v: VERSAO, acao: "situacaoDoBi", empresa: empresaOk(env.EMPRESA), hojeReal });
   const guardado = await lerCache(env, http, chave, agora);
-  if (guardado?.hoje) return guardado.hoje;
+  if (guardado?.hoje) return guardado;
   const [l] = await powerBi(
     env,
     http,
@@ -1232,8 +1323,38 @@ async function hojeDoBi(env, http, hojeReal, agora) {
   const ate = soDia(l?.ate);
   const doBi = ate && ISO.test(ate) ? somaDias(ate, 1) : soDia(l?.atualizado);
   const hoje = doBi && ISO.test(doBi) && doBi <= hojeReal ? doBi : hojeReal;
-  await gravarCache(env, http, chave, { hoje }, agora);
-  return hoje;
+  const situacao = { hoje, agenda: await agendaDoBi(env, http) };
+  await gravarCache(env, http, chave, situacao, agora);
+  return situacao;
+}
+
+// Horários agendados no Power BI (o fuso do agendamento, "E. South America", é o mesmo relógio de Fortaleza).
+// É só um extra da tela: se não der para ler, a tela fica sem a "próxima".
+async function agendaDoBi(env, http) {
+  try {
+    const empresa = empresaOk(env.EMPRESA);
+    const id = modeloPeloNome[empresa] ?? EMPRESAS[empresa].dataset;
+    const r = await http(`https://api.powerbi.com/v1.0/myorg/groups/${WORKSPACE}/datasets/${id}/refreshSchedule`, { headers: { Authorization: `Bearer ${await tokenPowerBi(env, http)}` } });
+    if (!r.ok) return null;
+    const a = await r.json();
+    return a.enabled && a.times?.length ? { dias: a.days ?? [], horas: [...a.times].sort() } : null;
+  } catch {
+    return null;
+  }
+}
+const DIAS_INGLES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+// Próximo horário agendado depois de agora: "2026-12-17T14:00:00" (hora de Fortaleza) ou null
+export function proximaAtualizacao(agenda, agora) {
+  if (!agenda?.horas?.length) return null;
+  const hoje = hojeFortaleza(agora);
+  const hora = agora.toLocaleTimeString("en-GB", { timeZone: "America/Fortaleza", hour: "2-digit", minute: "2-digit" });
+  for (let n = 0; n <= 7; n++) {
+    const dia = somaDias(hoje, n);
+    if (agenda.dias.length && !agenda.dias.includes(DIAS_INGLES[new Date(`${dia}T12:00:00Z`).getUTCDay()])) continue;
+    const h = agenda.horas.find((x) => n > 0 || x > hora);
+    if (h) return `${dia}T${h}:00`;
+  }
+  return null;
 }
 
 export async function responder(envOriginal, http, { authorization, corpo, agora = new Date() }) {
@@ -1246,68 +1367,91 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     if (!["ritmo", "opcoes", "clientes", "pedidos", "titulos", "fornecedores", "raiox", ...DIRETORIA].includes(acao)) throw new ErroDoUsuario("Ação desconhecida.");
 
     const quem = await quemChamou(env, http, authorization);
-    const todos = quem.rcas === null; // diretoria: a empresa toda
+    const todos = quem.papel === "diretoria"; // todos os vendedores das duas empresas
     const executivo = todos || quem.papel === "gerente"; // diretoria e gerente usam as mesmas telas
     // Telas da diretoria só para diretoria e gerente; telas que dependem da carteira, só para vendedor e supervisor
     if (DIRETORIA.includes(acao) && !executivo) throw new ErroDoUsuario("Esta tela é da diretoria.");
     if (executivo && !["opcoes", "fornecedores", "raiox", ...DIRETORIA].includes(acao)) throw new ErroDoUsuario("Esta tela é do vendedor e do supervisor.");
-    let rcas = todos ? null : quem.rcas.map((r) => r.codusur).filter(Number.isInteger);
-    const nomes = new Map((quem.rcas ?? []).map((r) => [r.codusur, r.nome]));
-    // Supervisor olhando as telas de um vendedor: só se ele for da equipe (a diretoria pode ver qualquer um)
+    const f = limparFiltros(corpo?.filtros);
+    let permitidos = quem.rcas.filter((r) => Number.isInteger(r.codusur)).map((r) => ({ ...r, empresa: empresaOk(r.empresa) }));
+    const nomes = new Map(permitidos.map((r) => [r.codusur, r.nome]));
+    // Supervisor olhando as telas de um vendedor: só se ele for da equipe
     if (corpo?.codusur !== undefined && corpo?.codusur !== null) {
-      const c = Number(corpo.codusur);
-      if (!Number.isInteger(c) || c <= 0 || (!todos && !rcas.includes(c))) throw new ErroDoUsuario("Esse vendedor não é da sua equipe.");
-      rcas = [c];
+      permitidos = permitidos.filter((r) => r.codusur === Number(corpo.codusur));
+      if (!permitidos.length) throw new ErroDoUsuario("Esse vendedor não é da sua equipe.");
     }
-    if (rcas && !rcas.length) throw new ErroDoUsuario("Nenhum vendedor ativo na sua equipe.");
+    if (!permitidos.length) throw new ErroDoUsuario("Nenhum vendedor ativo na sua equipe.");
+    // Empresas que a pessoa pode ver (a tela só mostra o botão BelPack / Nortão quando são duas)
+    const empresas = Object.keys(EMPRESAS).filter((e) => permitidos.some((r) => r.empresa === e));
+    if (f.empresa) {
+      permitidos = permitidos.filter((r) => r.empresa === f.empresa);
+      if (!permitidos.length) throw new ErroDoUsuario(`Você não tem vendedores da ${EMPRESAS[f.empresa].nome}.`);
+    }
+    if (acao !== "opcoes" && f.vendedores.length) {
+      const escolhidos = permitidos.filter((r) => f.vendedores.includes(r.codusur));
+      if (escolhidos.length) permitidos = escolhidos;
+    }
+    // Uma parte por empresa: o modelo dela e SÓ os vendedores dela (os dois modelos têm pedidos repetidos)
+    const partes = Object.keys(EMPRESAS)
+      .map((e) => ({ empresa: e, env: { ...env, EMPRESA: e }, rcas: permitidos.filter((r) => r.empresa === e).map((r) => r.codusur) }))
+      .filter((x) => x.rcas.length);
+    const juntas = async (consulta) => (await Promise.all(partes.map((x) => powerBi(x.env, http, consulta(x.rcas))))).flat();
     const margem = quem.margem === true; // lucro e margem: só a diretoria recebe
     const hojeReal = hojeFortaleza(agora);
-    // Telas de período usam o "hoje" do Power BI (o mesmo da página Ritmo); títulos, clientes e opções, o dia de verdade
-    const hoje = ["opcoes", "clientes", "titulos"].includes(acao) ? hojeReal : await hojeDoBi(env, http, hojeReal, agora);
+    // Telas de período usam o "hoje" do Power BI (o mesmo da página Ritmo; com duas empresas, o dia que as duas já têm);
+    // títulos, clientes e opções, o dia de verdade
+    let hoje = hojeReal;
+    let proxima = null;
+    if (!["opcoes", "clientes", "titulos"].includes(acao)) {
+      const situacoes = await Promise.all(partes.map((x) => situacaoDoBi(x.env, http, hojeReal, agora)));
+      hoje = situacoes.map((x) => x.hoje).sort()[0];
+      const proximas = situacoes.map((x) => proximaAtualizacao(x.agenda, agora));
+      proxima = proximas.every(Boolean) ? proximas.sort().at(-1) : null;
+    }
+    const doCache = partes.map((x) => [x.empresa, x.rcas]);
+    const responderCom = (resposta) => ({ status: 200, json: { ...resposta, empresas: empresas.map((e) => ({ cod: e, nome: EMPRESAS[e].nome })), proxima } });
 
     if (acao === "opcoes") {
-      const chave = await chaveDoCache({ v: VERSAO, acao, rcas, hoje });
+      const chave = await chaveDoCache({ v: VERSAO, acao, doCache, hoje });
       const guardado = await lerCache(env, http, chave, agora);
-      if (guardado) return { status: 200, json: guardado };
-      const [lf, lt] = await Promise.all([powerBi(env, http, consultaFornecedores(rcas, hoje)), powerBi(env, http, consultaFiliaisTipos(rcas, hoje))]);
-      const resposta = montarOpcoes(lf, lt);
+      if (guardado) return responderCom(guardado);
+      const [lf, lt] = await Promise.all([juntas((rcas) => consultaFornecedores(rcas, hoje)), juntas((rcas) => consultaFiliaisTipos(rcas, hoje))]);
+      const resposta = montarOpcoes(lf.sort((a, b) => num(b.valor) - num(a.valor)), lt);
       await gravarCache(env, http, chave, resposta, agora);
-      return { status: 200, json: resposta };
+      return responderCom(resposta);
     }
 
-    const f = limparFiltros(corpo?.filtros);
     if (acao === "raiox" && !f.fornecedor) throw new ErroDoUsuario("Escolha um fornecedor.");
     if (acao === "fornecedores") f.fornecedor = null; // a lista é de todos os fornecedores
-    if (f.vendedores.length) {
-      const escolhidos = rcas ? rcas.filter((c) => f.vendedores.includes(c)) : f.vendedores;
-      if (escolhidos.length) rcas = escolhidos;
-    }
     const p = montarPeriodo(f, hoje);
-    const chave = await chaveDoCache({ v: VERSAO, acao, rcas, f, hoje, margem });
+    const chave = await chaveDoCache({ v: VERSAO, acao, doCache, f, hoje, margem });
     const guardado = await lerCache(env, http, chave, agora);
-    if (guardado) return { status: 200, json: guardado };
+    if (guardado) return responderCom(guardado);
 
     if (DIRETORIA.includes(acao)) {
       let resposta;
       if (acao === "empresa") {
-        const [[l], rt] = await Promise.all([powerBi(env, http, consultaEmpresa(rcas, f, p, margem)), ritmoDaEmpresa(env, http, rcas, f, p)]);
+        const [[l], rt] = await Promise.all([emTodas(http, partes, (rcas) => consultaEmpresa(rcas, f, p, margem)), ritmoDaEmpresa(http, partes, f, p)]);
         resposta = montarEmpresa({ l: l ?? {}, p, hoje, margem, rt });
       } else if (acao === "ano") {
-        const [linhas, [u]] = await Promise.all([powerBi(env, http, consultaAno(rcas, f, p, margem)), powerBi(env, http, consultaUteis(rcas, f, p))]);
+        const [linhas, [u]] = await Promise.all([
+          emTodas(http, partes, (rcas) => consultaAno(rcas, f, p, margem), "Value"),
+          emTodas(http, partes, (rcas) => consultaUteis(rcas, f, p)),
+        ]);
         resposta = montarAno({ linhas, u: u ?? {}, p, hoje, margem });
       } else {
         const [linhas, [u], rt] = await Promise.all([
-          powerBi(env, http, consultaRanking(acao, rcas, f, p, margem)),
-          powerBi(env, http, consultaUteis(rcas, f, p)),
-          ritmoDaEmpresa(env, http, rcas, f, p),
+          emTodas(http, partes, (rcas) => consultaRanking(acao, rcas, f, p, margem), COLUNA_DO_RANKING[acao]),
+          emTodas(http, partes, (rcas) => consultaUteis(rcas, f, p)),
+          ritmoDaEmpresa(http, partes, f, p),
         ]);
         let grupos;
         if (acao === "vendedores") {
           grupos = new Map(rt.vendedores.map((v) => [String(v.codusur), { nome: v.nome, total: { ...totalRitmo([v], rt.cal), pmr: v.pmr } }]));
         } else if (acao === "supervisores") {
           // Equipe do vendedor = a mesma do app (bigo_rcas), que é a da página Ritmo; senão a do pedido
-          const [eq, ns] = await Promise.all([banco(env, http, "bigo_rcas?select=codusur,codsupervisor"), banco(env, http, "bigo_equipes?select=codsupervisor,nome")]);
-          const equipeDe = new Map((eq ?? []).map((r) => [num(r.codusur), num(r.codsupervisor)]));
+          const ns = await banco(env, http, "bigo_equipes?select=codsupervisor,nome");
+          const equipeDe = new Map(permitidos.map((r) => [r.codusur, num(r.codsupervisor)]));
           const nomeEquipe = new Map((ns ?? []).map((r) => [String(r.codsupervisor), r.nome]));
           grupos = agruparRitmo(rt.vendedores, rt.cal, (v) => equipeDe.get(v.codusur) || v.sup, (v, k) => nomeEquipe.get(k) ?? "");
         } else if (acao === "gerentes") {
@@ -1315,57 +1459,68 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
         } else {
           // Filiais: a Ritmo de novo com o filtro de cada filial (um vendedor pode vender em mais de uma)
           const filiais = [...new Set(linhas.map((l) => String(l.CODFILIAL ?? "").trim()).filter((x) => /^\d+$/.test(x)))];
-          const porFilial = await Promise.all(filiais.map((cod) => ritmoDaEmpresa(env, http, rcas, { ...f, filial: String(Number(cod)) }, p, rt.linhasD)));
+          const porFilial = await Promise.all(filiais.map((cod) => ritmoDaEmpresa(http, partes, { ...f, filial: String(Number(cod)) }, p, rt.linhasD)));
           grupos = new Map(filiais.map((cod, i) => [cod, { nome: "", total: porFilial[i].total }]));
         }
         resposta = montarRanking({ linhas, u: u ?? {}, dim: acao, p, hoje, margem, rt, grupos });
+        // Com as duas empresas na tela, diz de qual é cada equipe e cada vendedor
+        if (partes.length > 1 && (acao === "vendedores" || acao === "supervisores")) {
+          const empresaDe = new Map(permitidos.map((r) => [String(acao === "vendedores" ? r.codusur : r.codsupervisor), EMPRESAS[r.empresa].nome]));
+          resposta.linhas = resposta.linhas.map((l) => ({ ...l, empresa: empresaDe.get(l.cod) ?? null }));
+        }
       }
       await gravarCache(env, http, chave, resposta, agora);
-      return { status: 200, json: resposta };
+      return responderCom(resposta);
     }
 
     if (acao === "fornecedores" || acao === "raiox") {
       const resposta =
         acao === "fornecedores"
           ? await (async () => {
-              const [linhas, [resumo]] = await Promise.all([
-                powerBi(env, http, consultaListaFornecedores(rcas, f, p, margem)),
-                powerBi(env, http, consultaResumoFornecedor(rcas, f, p, null, margem)),
+              const [linhas, [resumo], diferentes] = await Promise.all([
+                emTodas(http, partes, (rcas) => consultaListaFornecedores(rcas, f, p, margem), "CODFORNEC"),
+                emTodas(http, partes, (rcas) => consultaResumoFornecedor(rcas, f, p, null, margem)),
+                produtosDiferentes(http, partes, f, p),
               ]);
-              return montarFornecedores({ linhas, resumo: resumo ?? {}, p, hoje });
+              if (diferentes) for (const l of linhas) l.produtos = diferentes.de("CODFORNEC", l.CODFORNEC);
+              return montarFornecedores({ linhas, resumo: { ...(resumo ?? {}), ...(diferentes?.total ?? {}) }, p, hoje });
             })()
           : await (async () => {
-              const [[resumo], meses, produtos, secoes] = await Promise.all([
-                powerBi(env, http, consultaResumoFornecedor(rcas, f, p, f.fornecedor, margem)),
-                powerBi(env, http, consultaMesesFornecedor(rcas, f, p, f.fornecedor)),
-                powerBi(env, http, consultaProdutosFornecedor(rcas, f, p, f.fornecedor)),
-                powerBi(env, http, consultaSecoesFornecedor(rcas, f, p, f.fornecedor)),
+              const varias = partes.length > 1;
+              const [[resumo], meses, produtos, secoes, diferentes] = await Promise.all([
+                emTodas(http, partes, (rcas) => consultaResumoFornecedor(rcas, f, p, f.fornecedor, margem)),
+                emTodas(http, partes, (rcas) => consultaMesesFornecedor(rcas, f, p, f.fornecedor), "Value"),
+                emTodas(http, partes, (rcas) => consultaProdutosFornecedor(rcas, f, p, f.fornecedor, varias ? 2000 : 8), "CODPROD"),
+                emTodas(http, partes, (rcas) => consultaSecoesFornecedor(rcas, f, p, f.fornecedor, varias ? 200 : 6), "SECAO"),
+                produtosDiferentes(http, partes, f, p, f.fornecedor),
               ]);
-              return montarRaioX({ fornecedor: f.fornecedor, resumo: resumo ?? {}, meses, produtos, secoes, p, hoje });
+              if (diferentes) for (const l of secoes) l.produtos = diferentes.de("SECAO", l.SECAO);
+              const maiores = (linhas, n) => linhas.sort((a, b) => num(b.valor) - num(a.valor)).slice(0, n);
+              return montarRaioX({ fornecedor: f.fornecedor, resumo: { ...(resumo ?? {}), ...(diferentes?.total ?? {}) }, meses, produtos: maiores(produtos, 8), secoes: maiores(secoes, 6), p, hoje });
             })();
       await gravarCache(env, http, chave, resposta, agora);
-      return { status: 200, json: resposta };
+      return responderCom(resposta);
     }
 
     if (acao !== "ritmo") {
       const resposta =
         acao === "clientes"
-          ? montarCompras(await powerBi(env, http, consultaCompras(rcas, f, hoje)), hoje)
+          ? montarCompras(await juntas((rcas) => consultaCompras(rcas, f, hoje)), hoje)
           : acao === "pedidos"
-            ? montarAbertos(await powerBi(env, http, consultaAbertos(rcas, f, p)), p, hoje)
-            : montarVencidos(await powerBi(env, http, consultaVencidos(rcas, f, hoje)), hoje);
+            ? montarAbertos(await juntas((rcas) => consultaAbertos(rcas, f, p)), p, hoje)
+            : montarVencidos(await juntas((rcas) => consultaVencidos(rcas, f, hoje)), hoje);
       await gravarCache(env, http, chave, resposta, agora);
-      return { status: 200, json: resposta };
+      return responderCom(resposta);
     }
 
     const [linhasV, linhasD, carteiras] = await Promise.all([
-      powerBi(env, http, consultaVendedores(rcas, f, p)),
-      powerBi(env, http, consultaDias(rcas, f, p)),
-      contarCarteiras(env, http, rcas),
+      juntas((rcas) => consultaVendedores(rcas, f, p)),
+      emTodas(http, partes, (rcas) => consultaDias(rcas, f, p), "Date"),
+      contarCarteiras(env, http, permitidos.map((r) => r.codusur)),
     ]);
     const resposta = montarRitmo({ linhasV, linhasD, nomes, carteiras, f, p, hoje });
     await gravarCache(env, http, chave, resposta, agora);
-    return { status: 200, json: resposta };
+    return responderCom(resposta);
   } catch (erro) {
     if (erro instanceof ErroDoUsuario) return { status: 400, json: { erro: erro.message } };
     return { status: 500, json: { erro: "Não foi possível falar com o Power BI agora. Tente de novo.", detalhe: String(erro?.message ?? erro).slice(0, 300) } };

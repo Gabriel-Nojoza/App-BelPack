@@ -27,6 +27,17 @@ robô SOLUCAO-N8N já é Contribuidor; passo 4 pendente). Ver NOTAS.md do projet
 - Verify JWT: ritmo-bi e gerenciar-vendedores desligado; sincronizar-clientes ligado (o script já faz assim).
 - Conferir depois: `curl -X POST .../functions/v1/ritmo-bi` sem login deve responder "Faça login de novo." (400).
 
+## Duas empresas no mesmo app: BelPack e Nortão (decisão do Gabriel, 17/12/2026)
+- Cada EQUIPE é de uma empresa (`bigo_equipes.empresa`, criado pelo `supabase/17-nortao.sql`): 1 a 4 = belpack; 5 a 8 (Pará) = nortao.
+  O vendedor é da empresa da equipe dele. Equipe nova: o robô de cópia escolhe pela empresa onde ela vendeu nos últimos 15 dias.
+- Modelos no workspace Z_BIGO_BELPACK: BELPACK_COMERCIAL_ROBO e NORTAO_NORTEPACK_ROBO (`09be64bd-f14b-4f9a-b1e4-aeb7d4a331f6`).
+- **Nunca somar os dois modelos inteiros**: até 04/12/2026 eles têm os MESMOS pedidos. Sempre filtrar pelos vendedores da empresa.
+- Vendedor e supervisor leem só o modelo da empresa deles. Diretoria e gerente têm o botão Todas / BelPack / Nortão.
+- O código do cliente vale por empresa (chave `empresa, codcli`). A aprovação de crédito é uma só e mostra a empresa.
+- Lucro e margem = medidas oficiais do BI (`[APP Lucro]` e lucro ÷ `[APP Venda bruta]`).
+- O segredo `PBI_DATASET_ID` não é mais usado: os modelos ficam no código dos robôs.
+- Teste do banco: `scripts/testar-banco-nortao.mjs`.
+
 ## Regras
 - Responder em português do Brasil, de forma didática. O Gabriel não lê inglês.
 - **Não mexer** em `C:\Users\gabri\fca` (congelado) nem em `C:\Users\gabri\solucao-demo` (só copiar dele).

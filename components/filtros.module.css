@@ -71,6 +71,40 @@
   white-space: nowrap;
 }
 
+/* Botão Todas / BelPack / Nortão (diretoria e gerente) */
+.empresas {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #d5def3;
+  border-radius: 12px;
+  background: #eef2fb;
+}
+
+.empresas button {
+  min-height: 40px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--texto-fraco);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.empresas button.empresaOn {
+  background: var(--azul);
+  color: #ffffff;
+}
+
+.empresas button:focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 1px;
+}
+
 /* Painel (desce do alto, como no desenho; no computador fica no meio) */
 .fundo {
   position: fixed;

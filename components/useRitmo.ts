@@ -9,7 +9,7 @@ import { buscarBI, buscarOpcoes, guardarFiltros, lerFiltros, type Acao, type Fil
 
 // O que cada tela manda para o robô (o resto dos filtros não muda a conta dela)
 function chaveDaBusca(acao: Acao, f: FiltrosRitmo): string {
-  const comum = [f.filial, f.vendedor?.cod];
+  const comum = [f.empresa, f.filial, f.vendedor?.cod];
   if (acao === "clientes") return JSON.stringify([...comum, f.tipos, f.fornecedor?.cod]);
   if (acao === "titulos") return JSON.stringify([...comum, f.vencimento]);
   if (acao === "fornecedores") return JSON.stringify([...comum, f.tipos, f.periodo, f.de, f.ate]);

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, DollarSign, FileText, Gauge, Package, Receipt, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { quandoProxima } from "@/lib/supervisor";
 import { moeda } from "@/lib/formato";
 import { buscarRitmo, FILTROS_PADRAO, type Ritmo } from "@/lib/ritmo";
 import Esqueleto from "./Esqueleto";
@@ -226,6 +227,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
         <p className={quando.hoje ? styles.atualizado : styles.atualizadoVelho}>
           <i aria-hidden="true" />
           BI atualizado {quando.texto}
+          {bi?.proxima && ` · próxima ${quandoProxima(bi.proxima)}`}
         </p>
       )}
 

@@ -18,11 +18,20 @@
 //   ativar      { id, ativo }       -> desativa / reativa o acesso (vendedor, supervisor, gerente ou diretoria)
 //   nova_senha  { id, senha }       -> troca a senha (vendedor, supervisor, gerente ou diretoria)
 //
+// DUAS EMPRESAS (BelPack e Nortão): a equipe diz a empresa (bigo_equipes.empresa, supabase/17-nortao.sql) e o
+// robô consulta o modelo do Power BI daquela empresa. A tela de acessos é uma só.
+//
 // Sem bibliotecas (só fetch), para colar no editor do Supabase.
 // Usa os mesmos segredos do robô sincronizar-clientes (PBI_*).
 // =====================================================================
 
-const DATASET = "c015756e-5b30-47fc-bf23-17f68a139d19"; // modelo BELPACK_COMERCIAL_ROBO (desde 17/12/2026; antes BELPACK_COMERCIAL 8774272d). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
+// As duas empresas. Se o código do modelo sumir (publicar de novo pode criar outro), o robô acha pelo nome.
+const EMPRESAS = {
+  belpack: { nome: "BelPack", dataset: "c015756e-5b30-47fc-bf23-17f68a139d19", modelo: "BELPACK_COMERCIAL_ROBO" },
+  nortao: { nome: "Nortão", dataset: "09be64bd-f14b-4f9a-b1e4-aeb7d4a331f6", modelo: "NORTAO_NORTEPACK_ROBO" },
+};
+const empresaOk = (e) => (Object.hasOwn(EMPRESAS, e ?? "") ? e : "belpack");
+const daEmpresa = (env, empresa) => ({ ...env, EMPRESA: empresaOk(empresa) }); // env das consultas ao modelo dela
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -100,10 +109,9 @@ async function quemChamou(env, http, authorization) {
 
 // ---------------------------------------------------------------- Power BI
 // O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
-// Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
-const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK (segredo PBI_WORKSPACE_ID tem prioridade)
-const NOME_MODELO = "BELPACK_COMERCIAL_ROBO"; // segredo PBI_DATASET_NOME tem prioridade
-let modeloPeloNome = null;
+// env.EMPRESA diz de qual empresa é a pergunta. Se o código da constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
+const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK
+const modeloPeloNome = {}; // empresa -> id achado pelo nome
 async function consultarModelo(env, http, token, consulta) {
   const pedir = (id) =>
     http(`https://api.powerbi.com/v1.0/myorg/datasets/${id}/executeQueries`, {
@@ -111,17 +119,18 @@ async function consultarModelo(env, http, token, consulta) {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ queries: [{ query: consulta }], serializerSettings: { includeNulls: true } }),
     });
-  const atual = modeloPeloNome ?? (env.PBI_DATASET_ID || DATASET);
+  const empresa = empresaOk(env.EMPRESA);
+  const atual = modeloPeloNome[empresa] ?? EMPRESAS[empresa].dataset;
   let r = await pedir(atual);
   if (r.status === 404) {
-    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${env.PBI_WORKSPACE_ID || WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
+    const l = await http(`https://api.powerbi.com/v1.0/myorg/groups/${WORKSPACE}/datasets`, { headers: { Authorization: `Bearer ${token}` } });
     if (l.ok) {
-      const nome = env.PBI_DATASET_NOME || NOME_MODELO;
+      const nome = EMPRESAS[empresa].modelo;
       const [achado] = ((await l.json()).value ?? [])
         .filter((d) => d.name === nome)
         .sort((a, b) => String(b.createdDate ?? "").localeCompare(String(a.createdDate ?? "")));
       if (achado && achado.id !== atual) {
-        modeloPeloNome = achado.id;
+        modeloPeloNome[empresa] = achado.id;
         r = await pedir(achado.id);
       }
     }
@@ -193,7 +202,21 @@ function nomeBonito(nome) {
     );
 }
 
+// Dados do vendedor no modelo da empresa dele. Código que o app ainda não copiou: procura nas duas.
 async function dadosDoRca(env, http, codusur) {
+  const [rca] = await banco(env, http, `bigo_rcas?select=*&codusur=eq.${codusur}`);
+  if (rca) return lerRca(daEmpresa(env, rca.empresa), http, codusur);
+  for (const empresa of Object.keys(EMPRESAS)) {
+    const dados = await lerRca(daEmpresa(env, empresa), http, codusur).catch((e) => {
+      if (e instanceof ErroDoUsuario) return null;
+      throw e;
+    });
+    if (dados) return dados;
+  }
+  throw new ErroDoUsuario(`O RCA ${codusur} não existe no Winthor (Power BI).`);
+}
+
+async function lerRca(env, http, codusur) {
   const col = await descobrirColunas(env, http);
   const [linha] = await powerBi(
     env,
@@ -211,6 +234,7 @@ async function dadosDoRca(env, http, codusur) {
     status: String(linha.status ?? "").toUpperCase(),
     clientes: linha.clientes ?? 0,
     ativos: linha.ativos ?? 0,
+    empresa: EMPRESAS[empresaOk(env.EMPRESA)].nome,
   };
 }
 
@@ -271,8 +295,8 @@ async function listar(env, http) {
   const supervisores = [];
   const gerentes = [];
   const diretoria = [];
-  const temSupervisor = perfis.some((p) => p.papel === "supervisor");
-  const equipes = temSupervisor ? await banco(env, http, "bigo_equipes?select=codsupervisor,nome") : [];
+  const [equipes, rcas] = await Promise.all([banco(env, http, "bigo_equipes?select=*"), banco(env, http, "bigo_rcas?select=*")]);
+  const nomeDaEmpresa = (linha) => EMPRESAS[empresaOk(linha?.empresa)].nome;
   const nomeDaEquipe = new Map(equipes.map((e) => [e.codsupervisor, e.nome]));
 
   for (const p of perfis) {
@@ -290,12 +314,13 @@ async function listar(env, http) {
     } else if (p.papel === "gerente") {
       gerentes.push({ ...comum, codgerente: p.codgerente });
     } else if (p.papel === "vendedor") {
-      vendedores.push({ ...comum, codusur: p.codusur, clientes: await contar(env, http, `bigo_clientes?select=codcli&codusur=eq.${p.codusur}`) });
+      vendedores.push({ ...comum, codusur: p.codusur, empresa: nomeDaEmpresa(rcas.find((r) => r.codusur === p.codusur)), clientes: await contar(env, http, `bigo_clientes?select=codcli&codusur=eq.${p.codusur}`) });
     } else {
       supervisores.push({
         ...comum,
         codsupervisor: p.codsupervisor,
         equipe: nomeDaEquipe.get(p.codsupervisor) ?? `Equipe ${p.codsupervisor}`,
+        empresa: nomeDaEmpresa(equipes.find((e) => e.codsupervisor === p.codsupervisor)),
         vendedores: await contar(env, http, `bigo_rcas?select=codusur&codsupervisor=eq.${p.codsupervisor}&ativo=eq.true`),
       });
     }
@@ -303,33 +328,44 @@ async function listar(env, http) {
   return { vendedores, supervisores, gerentes, diretoria };
 }
 
-// Equipes do Winthor, com quantos vendedores ativos e clientes cada uma tem
+// Equipes do Winthor, com quantos vendedores ativos e clientes cada uma tem (cada equipe no modelo da empresa dela)
 async function listarEquipes(env, http) {
-  const col = await descobrirColunas(env, http);
-  const equipes = await powerBi(
-    env,
-    http,
-    `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] <> 9999 && ${col.filtroEquipe}),
+  const noBanco = await banco(env, http, "bigo_equipes?select=*");
+  const empresaDa = new Map(noBanco.map((e) => [e.codsupervisor, empresaOk(e.empresa)])); // equipe ainda não copiada: BelPack
+  const partes = await Promise.all(
+    Object.keys(EMPRESAS).map(async (empresa) => {
+      const envE = daEmpresa(env, empresa);
+      const col = await descobrirColunas(envE, http);
+      const [equipes, vendedores, clientes] = await Promise.all([
+        powerBi(
+          envE,
+          http,
+          `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] <> 9999 && ${col.filtroEquipe}),
       "codsupervisor", Supervisor[CODSUPERVISOR], "nome", Supervisor[NOME])`,
+        ),
+        powerBi(
+          envE,
+          http,
+          `EVALUATE SELECTCOLUMNS(FILTER(PCUSUARI, ${col.statusVendedor} = "ATIVO"), "codusur", PCUSUARI[CODUSUR], "codsupervisor", ${col.equipeVendedor})`,
+        ),
+        powerBi(envE, http, `EVALUATE SUMMARIZECOLUMNS(PCCLIENTE[CODUSUR1], "n", COUNTROWS(PCCLIENTE))`),
+      ]);
+      const clientesDoRca = new Map(clientes.map((c) => [c.CODUSUR1, c.n]));
+      return equipes.filter((e) => (empresaDa.get(e.codsupervisor) ?? "belpack") === empresa).map((e) => ({ ...e, empresa, vendedores, clientesDoRca }));
+    }),
   );
-  const vendedores = await powerBi(
-    env,
-    http,
-    `EVALUATE SELECTCOLUMNS(FILTER(PCUSUARI, ${col.statusVendedor} = "ATIVO"), "codusur", PCUSUARI[CODUSUR], "codsupervisor", ${col.equipeVendedor})`,
-  );
-  const clientes = await powerBi(env, http, `EVALUATE SUMMARIZECOLUMNS(PCCLIENTE[CODUSUR1], "n", COUNTROWS(PCCLIENTE))`);
-  const clientesDoRca = new Map(clientes.map((c) => [c.CODUSUR1, c.n]));
   const jaTem = await banco(env, http, "bigo_perfis?select=codsupervisor,nome,ativo&papel=eq.supervisor");
   const acessoDaEquipe = new Map(jaTem.map((p) => [p.codsupervisor, { nome: p.nome, ativo: p.ativo }]));
 
-  const lista = equipes.map((e) => {
-    const daEquipe = vendedores.filter((v) => v.codsupervisor === e.codsupervisor);
-    const comClientes = daEquipe.filter((v) => (clientesDoRca.get(v.codusur) ?? 0) > 0);
+  const lista = partes.flat().map((e) => {
+    const daEquipe = e.vendedores.filter((v) => v.codsupervisor === e.codsupervisor);
+    const comClientes = daEquipe.filter((v) => (e.clientesDoRca.get(v.codusur) ?? 0) > 0);
     return {
       codsupervisor: e.codsupervisor,
       nome: nomeBonito(e.nome),
+      empresa: EMPRESAS[e.empresa].nome,
       vendedores: comClientes.length,
-      clientes: comClientes.reduce((soma, v) => soma + clientesDoRca.get(v.codusur), 0),
+      clientes: comClientes.reduce((soma, v) => soma + e.clientesDoRca.get(v.codusur), 0),
       ja_tem_acesso: acessoDaEquipe.get(e.codsupervisor) ?? null,
     };
   });
@@ -381,8 +417,9 @@ async function criarSupervisor(env, http, corpo) {
         : `Esta equipe já teve supervisor (${jaTem.nome}) e o acesso está desativado. Use "Reativar" na lista.`,
     );
   }
+  const [daEquipe] = await banco(env, http, `bigo_equipes?select=*&codsupervisor=eq.${codsupervisor}`);
   const [equipe] = await powerBi(
-    env,
+    daEmpresa(env, daEquipe?.empresa),
     http,
     `EVALUATE SELECTCOLUMNS(FILTER(Supervisor, Supervisor[CODSUPERVISOR] = ${codsupervisor}), "nome", Supervisor[NOME])`,
   );
@@ -399,15 +436,34 @@ async function criarSupervisor(env, http, corpo) {
 // Gerências do Winthor que venderam nos últimos 180 dias (PEDIDOS[CODGERENTE]), com o nome do gerente,
 // quantas equipes e vendedores cada uma tem, e se já tem acesso no app
 async function listarGerentes(env, http) {
-  const linhas = await powerBi(
-    env,
-    http,
-    `EVALUATE SUMMARIZECOLUMNS(PEDIDOS[CODGERENTE],
+  // De cada modelo, só as equipes daquela empresa (os dois guardam pedidos repetidos de antes da separação)
+  const equipes = await banco(env, http, "bigo_equipes?select=*");
+  const porEmpresa = await Promise.all(
+    Object.keys(EMPRESAS).map((empresa) => {
+      const codigos = equipes.filter((e) => empresaOk(e.empresa) === empresa).map((e) => e.codsupervisor);
+      if (!codigos.length) return [];
+      return powerBi(
+        daEmpresa(env, empresa),
+        http,
+        `EVALUATE SUMMARIZECOLUMNS(PEDIDOS[CODGERENTE],
       FILTER(ALL(PEDIDOS[DATA]), PEDIDOS[DATA] >= TODAY() - 180),
+      FILTER(ALL(PEDIDOS[CODSUPERVISOR]), PEDIDOS[CODSUPERVISOR] IN {${codigos.join(", ")}}),
       "supervisores", DISTINCTCOUNT(PEDIDOS[CODSUPERVISOR]),
       "vendedores", DISTINCTCOUNT(PEDIDOS[CODUSUR]),
       "nome", VAR g = SELECTEDVALUE(PEDIDOS[CODGERENTE]) RETURN CALCULATE(MAX(Gerente[NOMEGERENTE]), REMOVEFILTERS(), Gerente[CODGERENTE] = g))`,
+      );
+    }),
   );
+  const juntas = new Map();
+  for (const l of porEmpresa.flat()) {
+    const x = juntas.get(l.CODGERENTE);
+    if (!x) juntas.set(l.CODGERENTE, { ...l });
+    else {
+      x.supervisores += Number(l.supervisores ?? 0);
+      x.vendedores += Number(l.vendedores ?? 0);
+    }
+  }
+  const linhas = [...juntas.values()];
   const jaTem = await banco(env, http, "bigo_perfis?select=codgerente,nome,ativo&papel=eq.gerente");
   const acessoDa = new Map(jaTem.map((p) => [p.codgerente, { nome: p.nome, ativo: p.ativo }]));
   const gerencias = linhas

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Layers, Package, Receipt, User, UserCog, Users } from "lucide-react";
+import { carregarMinhaEmpresa, nomeDaEmpresa, type CodEmpresa } from "@/lib/empresa";
 import { supabase } from "@/lib/supabase";
 import { esquecerFiltros } from "@/lib/ritmo";
 import BarraTopo, { type ItemMenu } from "@/components/BarraTopo";
@@ -47,6 +48,7 @@ export default function Inicio() {
   const [toques, setToques] = useState(0);
   const [contagem, setContagem] = useState({ fila: 0, lancar: 0 });
   const [equipe, setEquipe] = useState("");
+  const [empresa, setEmpresa] = useState<CodEmpresa | null>(null); // vendedor e supervisor: BelPack ou Nortão
   // Ficha do cliente aberta (código do cliente); fica no endereço (?cli=123) para o "voltar" funcionar
   const [ficha, setFicha] = useState<number | null>(null);
   const fichaPeloApp = useRef(false);
@@ -91,6 +93,8 @@ export default function Inicio() {
           .maybeSingle();
         setEquipe(daEquipe?.nome ?? `Equipe ${meuPerfil.codsupervisor}`);
       }
+
+      if (meuPerfil.papel === "vendedor" || meuPerfil.papel === "supervisor") setEmpresa(await carregarMinhaEmpresa());
 
       setPerfil(meuPerfil);
       // Recarregou a página dentro de um vendedor (?rca=) ou de uma lista (?lista=)? Volta para a mesma aba.
@@ -219,6 +223,7 @@ export default function Inicio() {
       <BarraTopo
         nome={perfil.nome}
         descricao={descricao}
+        empresa={empresa === "nortao" ? nomeDaEmpresa(empresa) : null}
         itens={itens}
         ativo={aba}
         onTrocar={trocarAba}

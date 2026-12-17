@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { FileText, MessageCircle, Phone, Search } from "lucide-react";
 import { normalizar } from "@/lib/formato";
-import { MARCA } from "@/lib/marca";
+import { quemFala } from "@/lib/empresa";
 import { buscarTudo, dataCurta, diasEntre, doVendedor, hojeISO, linkLigar, linkWhatsApp, numero, pct, reais } from "@/lib/telas";
 import Esqueleto from "./Esqueleto";
 import v from "./vendedor.module.css";
@@ -160,7 +160,7 @@ export default function TelaClientes({ onFicha, codusur }: Props) {
             const nome = c.fantasia ?? c.nome;
             const d = dias(c);
             const venc = vencido.get(c.codcli) ?? 0;
-            const whats = linkWhatsApp(c.telefone, `Olá! Aqui é da ${MARCA.empresa}.`);
+            const whats = linkWhatsApp(c.telefone, `Olá! Aqui é da ${quemFala()}.`);
             const ligar = linkLigar(c.telefone);
             return (
               <li key={c.codcli} className={styles.cartao}>

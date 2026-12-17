@@ -8,6 +8,7 @@ Cópia do app de demonstração (`C:\Users\gabri\solucao-demo`, commit 440fc68),
 ligada ao Power BI da BelPack:
 
 - Workspace **Z_BIGO_BELPACK** (id `13575d47-0f53-4a68-a4c4-4382dca85ab0`), desde 17/12/2026. Antes: BOT BELPACK MODELO (parado desde 04/12/2026).
+- A empresa Nortão (equipes do Pará) usa o modelo **NORTAO_NORTEPACK_ROBO**, no mesmo workspace. Precisa do `supabase/17-nortao.sql`.
 - Modelo semântico **BELPACK_COMERCIAL_ROBO** — id `c015756e-5b30-47fc-bf23-17f68a139d19`. Está no código
   (em `supabase/functions/*/index.ts`); o segredo `PBI_DATASET_ID` do Supabase tem prioridade sobre ele.
 - A chave do Power BI é a mesma das outras empresas do Jairo (a SOLUCAO-N8N não tem acesso a esse workspace).

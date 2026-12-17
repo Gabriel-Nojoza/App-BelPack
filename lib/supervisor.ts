@@ -247,6 +247,16 @@ export function quandoAtualizou(iso: string): { texto: string; hoje: boolean } {
   return { texto: hoje ? `hoje às ${hora}` : `em ${dia} às ${hora}`, hoje };
 }
 
+// Próxima atualização agendada do Power BI ("2026-12-17T14:00:00", já na hora de Fortaleza) -> "às 14:00" / "amanhã às 09:30"
+export function quandoProxima(proxima: string): string {
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" });
+  const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const dia = proxima.slice(0, 10);
+  const hora = proxima.slice(11, 16);
+  if (dia === hoje) return `às ${hora}`;
+  return dia === amanha ? `amanhã às ${hora}` : `em ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora}`;
+}
+
 // Cor da barra conforme a situação na meta
 export const COR_SITUACAO: Record<Situacao, string> = { batendo: "#15803d", ritmo: "#1d4ed8", abaixo: "#d97706", longe: "#dc2626" };
 

@@ -30,6 +30,7 @@ import {
   parados,
   primeiroNome,
   quandoAtualizou,
+  quandoProxima,
   ranking,
   resumoVencido,
   type Equipe,
@@ -307,6 +308,7 @@ function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba
         <p className={quando.hoje ? capa.atualizado : capa.atualizadoVelho}>
           <i aria-hidden="true" />
           BI atualizado {quando.texto}
+          {bi?.proxima && ` · próxima ${quandoProxima(bi.proxima)}`}
         </p>
       )}
 

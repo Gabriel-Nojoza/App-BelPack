@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Package } from "lucide-react";
 import { CabecalhoRitmo, FaixaPeriodo } from "./AreaRitmo";
-import { FaixaFiltros, PainelFiltros } from "./Filtros";
+import { FaixaFiltros, PainelFiltros, SeletorEmpresa } from "./Filtros";
 import Esqueleto from "./Esqueleto";
 import { useRitmo } from "./useRitmo";
 import {
@@ -135,6 +135,7 @@ export default function TelaFornecedores({ codusur, supervisor = false, equipe =
       onFechar={fechar}
     />
   );
+  const seletor = diretoria && <SeletorEmpresa empresas={dados?.empresas} valor={filtros.empresa} onMudar={(empresa) => aplicar({ ...filtros, empresa, filial: null })} />;
   const caixaErro = erro && (
     <div className={r.erro}>
       {erro}
@@ -148,6 +149,7 @@ export default function TelaFornecedores({ codusur, supervisor = false, equipe =
     return (
       <section className={v.tela}>
         <CabecalhoRitmo titulo="Fornecedores" quem={quem} atualizado={null} onFiltros={abrir} />
+        {seletor}
         <FaixaFiltros chips={chips} onClick={abrir} />
         {caixaErro || (
           <>
@@ -182,7 +184,8 @@ export default function TelaFornecedores({ codusur, supervisor = false, equipe =
 
   return (
     <section className={v.tela}>
-      <CabecalhoRitmo titulo="Fornecedores" quem={quem} atualizado={dados.atualizado} onFiltros={abrir} />
+      <CabecalhoRitmo titulo="Fornecedores" quem={quem} atualizado={dados.atualizado} proxima={dados.proxima} onFiltros={abrir} />
+      {seletor}
       <FaixaFiltros chips={chips} onClick={abrir} />
       {caixaErro}
 

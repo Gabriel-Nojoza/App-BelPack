@@ -4,12 +4,24 @@
 // cabeçalho com o logo dos filtros, faixa do período e a área azul com todos os indicadores.
 import { BotaoFiltro } from "./Filtros";
 import { comSinal, ddmmDe, inteiro, nomePeriodo, porcento, type FiltrosRitmo, type Ritmo } from "@/lib/ritmo";
-import { quandoAtualizou } from "@/lib/supervisor";
+import { quandoAtualizou, quandoProxima } from "@/lib/supervisor";
 import { plural } from "@/lib/telas";
 import r from "./ritmo.module.css";
 
 // ---------------------------------------------------------------- cabeçalho
-export function CabecalhoRitmo({ titulo, quem, atualizado, onFiltros }: { titulo: string; quem: string; atualizado: string | null; onFiltros: () => void }) {
+export function CabecalhoRitmo({
+  titulo,
+  quem,
+  atualizado,
+  proxima,
+  onFiltros,
+}: {
+  titulo: string;
+  quem: string;
+  atualizado: string | null;
+  proxima?: string | null; // próxima atualização agendada no Power BI
+  onFiltros: () => void;
+}) {
   return (
     <div className={r.cabecalho}>
       <BotaoFiltro onClick={onFiltros} />
@@ -18,6 +30,7 @@ export function CabecalhoRitmo({ titulo, quem, atualizado, onFiltros }: { titulo
         <p>
           {quem}
           {atualizado && ` · atualizado ${quandoAtualizou(atualizado).texto}`}
+          {atualizado && proxima && ` · próxima ${quandoProxima(proxima)}`}
         </p>
       </div>
     </div>
