@@ -24,9 +24,9 @@
 // Sem bibliotecas (só fetch), para colar no editor do Supabase.
 // =====================================================================
 
-const DATASET = "8774272d-f46d-470a-abee-995ea65c8c30"; // modelo BELPACK_COMERCIAL (recriado em 01/12/2026 21:47; antes 72c9f3df). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
+const DATASET = "c015756e-5b30-47fc-bf23-17f68a139d19"; // modelo BELPACK_COMERCIAL_ROBO (desde 17/12/2026; antes BELPACK_COMERCIAL 8774272d). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
 const CACHE_MINUTOS = 10;
-const VERSAO = 5; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI; 5 = cadastros e "faltam" do BI
+const VERSAO = 6; // muda quando a conta muda (invalida o cache antigo). 3 = regras da Ritmo; 4 = "hoje" do BI; 5 = cadastros e "faltam" do BI; 6 = modelo BELPACK_COMERCIAL_ROBO
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -133,8 +133,8 @@ async function tokenPowerBi(env, http) {
 
 // O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
 // Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
-const WORKSPACE = "9be2e484-5b9b-4230-803b-4af37d70db9d"; // BOT BELPACK MODELO (segredo PBI_WORKSPACE_ID tem prioridade)
-const NOME_MODELO = "BELPACK_COMERCIAL"; // segredo PBI_DATASET_NOME tem prioridade
+const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK (segredo PBI_WORKSPACE_ID tem prioridade)
+const NOME_MODELO = "BELPACK_COMERCIAL_ROBO"; // segredo PBI_DATASET_NOME tem prioridade
 let modeloPeloNome = null; // id achado pelo nome (vale enquanto o robô estiver aceso)
 async function consultarModelo(env, http, token, consulta) {
   const pedir = (id) =>

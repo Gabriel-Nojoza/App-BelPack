@@ -19,7 +19,7 @@
 //   PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET   (obrigatórios)
 //   N8N_WEBHOOK_URL                                   (opcional: avisos no Telegram)
 //   PBI_DATASET_ID                                    (opcional: outro modelo do Power BI;
-//                                                      sem ele, usa o BELPACK_COMERCIAL)
+//                                                      sem ele, usa o BELPACK_COMERCIAL_ROBO)
 //   PBI_COPIAR                                        (opcional: "acessos" = só quem tem login e
 //                                                      as equipes com supervisor, o padrão aqui
 //                                                      para copiar só o necessário; "todos")
@@ -28,7 +28,7 @@
 // Chamar à mão (força a cópia mesmo sem mudança): POST .../sincronizar-clientes?forcar=1
 // =====================================================================
 
-const DATASET = "8774272d-f46d-470a-abee-995ea65c8c30"; // modelo BELPACK_COMERCIAL (recriado em 01/12/2026 21:47; antes 72c9f3df). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
+const DATASET = "c015756e-5b30-47fc-bf23-17f68a139d19"; // modelo BELPACK_COMERCIAL_ROBO (desde 17/12/2026; antes BELPACK_COMERCIAL 8774272d). O segredo PBI_DATASET_ID tem prioridade; se sumir, acha pelo nome
 const HORAS_ALERTA = 6; // Power BI parado há mais que isso (das 8h às 19h) -> alerta
 const LOTE = 1000; // linhas gravadas por vez
 const AO_MESMO_TEMPO = 4; // lotes enviados ao banco em paralelo (copiar tudo cabe no tempo do Supabase)
@@ -51,8 +51,8 @@ async function tokenPowerBi(env, http) {
 
 // O modelo pode ser publicado de novo com OUTRO código (apagar e publicar cria um id novo; aconteceu em 01/12/2026).
 // Se o código do segredo/constante não existir mais, acha o modelo pelo NOME no workspace e passa a usar esse.
-const WORKSPACE = "9be2e484-5b9b-4230-803b-4af37d70db9d"; // BOT BELPACK MODELO (segredo PBI_WORKSPACE_ID tem prioridade)
-const NOME_MODELO = "BELPACK_COMERCIAL"; // segredo PBI_DATASET_NOME tem prioridade
+const WORKSPACE = "13575d47-0f53-4a68-a4c4-4382dca85ab0"; // Z_BIGO_BELPACK (segredo PBI_WORKSPACE_ID tem prioridade)
+const NOME_MODELO = "BELPACK_COMERCIAL_ROBO"; // segredo PBI_DATASET_NOME tem prioridade
 let modeloPeloNome = null;
 async function consultarModelo(env, http, token, consulta) {
   const pedir = (id) =>
