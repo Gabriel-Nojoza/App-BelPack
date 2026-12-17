@@ -8,9 +8,9 @@ robô SOLUCAO-N8N já é Contribuidor; passo 4 pendente). Ver NOTAS.md do projet
    (sem `node_modules`, `.next`, `.git` e sem `.env.local` — segredos nunca vão para o git).
    Mesmo estilo, mesmas telas, mesmo nome BIGO.
 2. Trocar o Power BI pelo do cliente (print em `referencias\power-bi-workspace.png`):
-   - Workspace: **BOT BELPACK MODELO** — id `9be2e484-5b9b-4230-803b-4af37d70db9d`
-   - Modelo semântico (dataset): **BELPACK_COMERCIAL** — id `8774272d-f46d-470a-abee-995ea65c8c30` (recriado em 01/12/2026; antes 72c9f3df). Os robôs acham pelo nome se o id mudar de novo.
-   - O robô (service principal) precisa ter acesso a esse workspace.
+   - Workspace: **Z_BIGO_BELPACK** — id `13575d47-0f53-4a68-a4c4-4382dca85ab0` (desde 17/12/2026; antes BOT BELPACK MODELO, parado em 04/12)
+   - Modelo semântico (dataset): **BELPACK_COMERCIAL_ROBO** — id `c015756e-5b30-47fc-bf23-17f68a139d19` (antes BELPACK_COMERCIAL 8774272d). Os robôs acham pelo nome se o id mudar de novo.
+   - Chave: a mesma das outras empresas do Jairo (SOLUCAO-N8N não entra nesse workspace). No `.env.local`: `NOVO_PBI_*`.
 3. Trocar o logo da barra do topo (o quadradinho ao lado de "BIGO") pelo logo da BelPack:
    `referencias\logo-belpack-original.png`.
 4. Banco: novo projeto Supabase para a BelPack (não usar o "Portifolio" da demo).

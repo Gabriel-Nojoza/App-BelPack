@@ -505,7 +505,9 @@ function datasDax(c, p) {
 // "extra" = filtros a mais dentro de cada CALCULATE (o resumo usa; a lista já filtra pelo SUMMARIZECOLUMNS).
 // margem = true (só diretoria): traz também o custo, para lucro e margem.
 const CUSTO = `SUM(${P}[VLCUSTOFIN])`;
-function medidasComparadas(extra = [], margem = false) {
+// custoAnterior = true (só a capa): o custo do ano anterior. Pedir esse custo na lista de fornecedores fazia o
+// Power BI devolver em "valor1" o acumulado do ano passado inteiro (visto em 17/12/2026, nos dois modelos).
+function medidasComparadas(extra = [], margem = false, custoAnterior = false) {
   const m = (expr, de, ate) => `CALCULATE(${[expr, entre(de, ate), ...extra].join(", ")})`;
   const clientes = `DISTINCTCOUNT(${P}[CODCLI])`;
   const produtos = `DISTINCTCOUNT(${P}[CODPROD])`;
@@ -519,7 +521,7 @@ function medidasComparadas(extra = [], margem = false) {
     `"produtos", ${m(produtos, "_ini", "_fim")}`,
     `"produtos1", ${m(produtos, "_ini1", "_fim1")}`,
     margem ? `"custo", ${m(CUSTO, "_ini", "_fim")}` : null,
-    margem ? `"custo1", ${m(CUSTO, "_ini1", "_fim1")}` : null,
+    margem && custoAnterior ? `"custo1", ${m(CUSTO, "_ini1", "_fim1")}` : null,
   ]
     .filter(Boolean)
     .join(",\n  ");
@@ -630,7 +632,7 @@ VAR antes = CALCULATETABLE(VALUES(${P}[CODCLI]), ${[...base, `FILTER(ALL(${P}[DA
 VAR agora = CALCULATETABLE(VALUES(${P}[CODCLI]), ${[...base, `FILTER(ALL(${P}[DATA]), ${P}[DATA] >= _ini && ${P}[DATA] <= _fim)`].join(", ")})
 VAR parados = EXCEPT(antes, agora)
 RETURN ROW(
-  ${medidasComparadas(base, margem)},
+  ${medidasComparadas(base, margem, true)},
   "mesAnt", ${em(VALOR, "_pi", "_pf")},
   "pedidos", ${em(`DISTINCTCOUNT(${P}[NUMPED])`, "_ini", "_fim")},
   "aberto", ${em(VALOR, "_ini", "_fim", abertos)},

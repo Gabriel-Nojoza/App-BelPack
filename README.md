@@ -7,10 +7,10 @@ a aprovação decide os pedidos de crédito e cria os acessos.
 Cópia do app de demonstração (`C:\Users\gabri\solucao-demo`, commit 440fc68), com o mesmo visual e as mesmas telas,
 ligada ao Power BI da BelPack:
 
-- Workspace **BOT BELPACK MODELO** (id `9be2e484-5b9b-4230-803b-4af37d70db9d`).
-- Modelo semântico **BELPACK_COMERCIAL** — id `72c9f3df-aae9-4773-a715-a021b0a2ab5f`. Está no código
+- Workspace **Z_BIGO_BELPACK** (id `13575d47-0f53-4a68-a4c4-4382dca85ab0`), desde 17/12/2026. Antes: BOT BELPACK MODELO (parado desde 04/12/2026).
+- Modelo semântico **BELPACK_COMERCIAL_ROBO** — id `c015756e-5b30-47fc-bf23-17f68a139d19`. Está no código
   (em `supabase/functions/*/index.ts`); o segredo `PBI_DATASET_ID` do Supabase tem prioridade sobre ele.
-- O robô do Power BI (SOLUCAO-N8N) precisa estar como **Contribuidor** nesse workspace.
+- A chave do Power BI é a mesma das outras empresas do Jairo (a SOLUCAO-N8N não tem acesso a esse workspace).
 - Banco: projeto Supabase **próprio da BelPack** (não usar o "Portifolio" da demonstração).
 - Logo da barra do topo: `public/marca/belpack/logo.png` (recortado de `referencias/logo-belpack-original.png`).
 
